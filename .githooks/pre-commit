@@ -7,6 +7,11 @@
 # commit touches infra/, so a new HIGH/CRITICAL misconfiguration is caught
 # before it's committed. Accepted findings live in .trivyignore.
 #
+# Also lints staged Python files with Ruff, the linter CI runs: `ruff check`
+# on every staged .py file and `ruff format --check` on those in backend/
+# (the part CI formats). If Ruff isn't installed, the lint is skipped with a
+# hint; the secret and infra scans are never skipped.
+#
 # Enable once per clone:  git config core.hooksPath .githooks
 # Emergency bypass:       git commit --no-verify
 
@@ -43,4 +48,39 @@ if git diff --cached --name-only | grep -q '^infra/.*\.tf$'; then
       echo "Fix it, or accept it with a reason in .trivyignore." >&2
       exit 1
     }
+fi
+
+# Ruff on staged Python files. Found on PATH, else in the backend virtual
+# environment of this checkout or of the main checkout (a linked worktree
+# usually has no .venv of its own).
+py_files="$(git diff --cached --name-only --diff-filter=ACMR -- '*.py')"
+if [ -n "$py_files" ]; then
+  common="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+  ruff=""
+  if command -v ruff >/dev/null 2>&1; then
+    ruff=ruff
+  else
+    for candidate in "$root/backend/.venv/Scripts/ruff.exe" "$root/backend/.venv/bin/ruff" \
+                     "$common/backend/.venv/Scripts/ruff.exe" "$common/backend/.venv/bin/ruff"; do
+      if [ -x "$candidate" ]; then ruff="$candidate"; break; fi
+    done
+  fi
+  if [ -z "$ruff" ]; then
+    echo "pre-commit: ruff not found - Python lint skipped." >&2
+    echo "Install it with: pip install -r backend/dev-requirements.lock.txt" >&2
+  else
+    echo "pre-commit: Ruff on staged Python files ..."
+    # Checks the working-tree copy of each staged file.
+    echo "$py_files" | (cd "$root" && xargs "$ruff" check --config backend/pyproject.toml) || {
+      echo "pre-commit: Ruff found problems - commit blocked." >&2
+      exit 1
+    }
+    backend_py="$(echo "$py_files" | grep '^backend/' || true)"
+    if [ -n "$backend_py" ]; then
+      echo "$backend_py" | (cd "$root" && xargs "$ruff" format --check --config backend/pyproject.toml) || {
+        echo "pre-commit: run 'ruff format backend' - commit blocked." >&2
+        exit 1
+      }
+    fi
+  fi
 fi
