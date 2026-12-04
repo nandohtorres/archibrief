@@ -25,6 +25,20 @@ jobs:
       # The runtime dependencies from backend/pyproject.toml (bs4 and pypdf
       # for the corpus pipeline), plus reportlab, which only the PDF tests
       # use to build their sample files.
+      # docs/feature-map.md: every Code/Proof path must exist (fails), and on
+      # a pull request, mapped code changing without the map is a warning.
+      # The PR body goes in through env, never into the script text.
+      - name: Feature map check
+        env:
+          FEATURE_MAP_NOTE: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            python scripts/check_feature_map.py --base FETCH_HEAD
+          else
+            python scripts/check_feature_map.py
+          fi
       - run: pip install -r backend/dev-requirements.lock.txt
       # Trivy (ADR-0048), the same pinned, checksum-verified release the
       # Lambda layer ships (scripts/build_trivy_layer.py; a test keeps the
