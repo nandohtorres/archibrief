@@ -1,7 +1,7 @@
 # Stakeholder Brief Implementation Notes (2026-11-15)
 
-Implements `side-projects/archibrief-launch/stakeholder-redesign/CLAUDE-IMPLEMENTATION-PROMPT-2026-11-15.md`
-and the finishing batch in `CLAUDE-FINISHING-PROMPT-2026-11-15.md`.
+Implements the Stakeholder Brief redesign plan of 2026-11-15 and its
+finishing batch.
 Decision record: [ADR-0062](../adr/0062-stakeholder-brief.md).
 
 These are results from this worktree only. They are not integrated
@@ -9,15 +9,14 @@ validation: Codex owns combining this with P2 and testing the result.
 
 ## Where
 
-- Worktree: `C:\Users\ferna\cursor projects\side-projects\archibrief-stakeholder-brief`
+- Worktree: a separate local worktree for this branch.
 - Branch: `feat/stakeholder-brief`, based on `e063dfd`. Nothing is committed,
   pushed, merged or deployed. The main checkout (P2 and evaluation work) was
   not touched.
 - `frontend/node_modules` is a directory junction to the main checkout's
   `node_modules` (untracked). Don't install through it; remove the junction,
   not its target, when the worktree is deleted.
-- Screenshots (refreshed after the finishing batch):
-  `C:\Users\ferna\AppData\Local\Temp\claude\99eb7ac7c4093561\05e09242-c67e-4844-9876-944668fa616c\scratchpad\shots\`
+- Screenshots (refreshed after the finishing batch; kept locally, not in the repository):
   (brief-desktop.png, brief-mobile.png, brief-desktop-dark.png,
   brief-reviewer-row.png).
 
