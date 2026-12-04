@@ -79,6 +79,14 @@ npm run dev
 
 Without `NEXT_PUBLIC_API_BASE_URL`, the UI uses the local fixture path. Leave the frontend env file absent for that mode; `frontend/.env.example` documents deployed API settings. Playwright builds separate fixture, closed-submission and public-preview mocked-API static sites; its API tests do not require AWS credentials. `coverage_gap` cases remain available separately and include documented intentional failures; excluding them is not evidence of passing that coverage. See [evaluation](docs/evaluation.md) for scope and reproducible commands. Live retrieval/model runners make paid service calls and are separate from these tests.
 
+Enable the versioned pre-commit hook once per clone with
+`git config core.hooksPath .githooks`. It blocks a commit when gitleaks finds a
+secret in the staged changes (same `.gitleaks.toml` as CI; gitleaks is required:
+`winget install Gitleaks.Gitleaks`), runs CI's Trivy scan when `infra/*.tf`
+changes, and runs Ruff on staged Python files (skipped with a hint if Ruff isn't
+installed). `python scripts/check_feature_map.py` checks
+[docs/feature-map.md](docs/feature-map.md), as CI does.
+
 Direct demo links: [breach pattern](https://archibrief.dev/?demo=breach-pattern), [Medicare platform](https://archibrief.dev/?demo=medicare-platform), [FEC databases](https://archibrief.dev/?demo=fec-database).
 
 ## Frontend deployment
