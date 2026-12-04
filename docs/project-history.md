@@ -189,6 +189,22 @@ of the accuracy goal.
 PR #69 (merge 9483635) then added five narrow deterministic rules for explicit
 high-risk settings, because every rule-covered held-out issue was caught in both
 rounds while the lost ones had been caught only by the model. The rules are live
-but not yet re-measured. Next is an independent verifier pass and an "Unable to
-verify" section, shipped switched off and enabled only if a paired evaluation
+but not yet re-measured.
+
+## 2026-11-16 (later): keep every finding; verifier trial
+
+PR #71 added size and cost checks before every paid step: a submission with more
+than 50 resource declarations is refused before any model call. It also added an
+"Unable to verify" section and shipped the independent verifier switched off.
+PR #72 made a firm rule that no checked claim is deleted. Every claim now lands in
+the main findings, a **Disproved** section with the contradicting fact or passage,
+or **Unable to verify** with the reason. A fix that fails a safety check stays
+withheld. If token counting is unavailable, the review falls back to a labeled
+rules-only report instead of failing.
+
+PR #73 switched the verifier on for a live trial. Its logs showed the verifier
+never ran: Bedrock's strict tool mode rejected three schema keywords. PR #74
+removed them and added logging. After that fix the verifier ran (about 12k input
+tokens, 14 s), but 3 of 4 verdicts failed validation, so it was switched off
+again. It stays off until its verdicts pass validation and a paired evaluation
 shows no lost Critical/High catches ([current status](current-status.md)).
