@@ -1,9 +1,9 @@
 # Release status
 
-> **2026-11-16 checkpoint:** The Stakeholder Brief (#67), first accuracy repairs (#68) and five deterministic rules (#69) are live. The independent verifier is not live yet. See [current status](current-status.md).
+> **2026-11-16 checkpoint:** The Stakeholder Brief (#67), first accuracy repairs (#68) and five deterministic rules (#69) are live. Later on 2026-11-16, review-size and cost checks before paid steps, the Disproved and Unable to verify sections (#71, #72) and a report Download menu went live. The independent verifier is built but switched off after its first live trial (#73, #74). See [current status](current-status.md).
 
-What is live, how a release ships, and what is still open. Live table and
-release steps updated 2026-11-16; the verification section below is from
+What is live, how a release ships, and what is still open. Live table updated
+2026-12-03 and release steps 2026-11-16; the verification section below is from
 2026-10-29. The earlier local-candidate handoff (Codex branches, 2026-10-24)
 is in git history; its branches were merged as PR #29 and later.
 
@@ -17,7 +17,11 @@ go deeper on a finding, ask the report chat and share a read-only link.
 | ------------------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Stakeholder Brief release                  | 8c90443 (#67)                                     | Recorded backend-first rollout and production smoke results          |
 | First accuracy repairs                     | 613ab0c (#68)                                     | Backend applied before merge; measured in R1 ([current status](current-status.md)) |
-| Five deterministic rules (live now)        | 9483635 (#69), `rule_engine@2026-11-16a`          | Backend applied before merge; post-apply plan showed no changes; frontend deployed after green CI; live smoke passed |
+| Five deterministic rules                   | 9483635 (#69), `rule_engine@2026-11-16a`          | Backend applied before merge; post-apply plan showed no changes; frontend deployed after green CI; live smoke passed |
+| Review-size and cost admission; Unable to verify | 0780ce6 (#71)                               | Backend applied before merge; post-apply plan clean; verifier shipped off |
+| Keep every checked finding (Disproved / Unable to verify); Download menu | 22ccab9 (#72)        | Backend applied (code only); follow-up plan clean; 90/90 Playwright |
+| Verifier live trial, then switched off      | 4f8ff6a (#73), 599a154 (#74)                      | Trial found a Bedrock schema error (fixed); 3 of 4 verdicts then failed validation; `verify_findings = false` applied |
+| Stakeholder Brief wording (current live)    | 2e2379d (#75)                                     | Frontend deployed after green CI; live build stamp shows 2e2379d |
 
 
 ## Shipping a release

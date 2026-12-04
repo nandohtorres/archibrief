@@ -1,6 +1,6 @@
 # ADR 0061: Small-Workload Accuracy Pilot (50 Resource Declarations)
 
-> **Status, 2026-11-16:** This is the original design rationale. The review-size and cost admission it proposes is built but not live yet; it ships together with the independent verifier, switched off at first. See [current status](../current-status.md).
+> **Status, 2026-12-03:** This is the original design rationale. The review-size and cost admission it proposes went live on 2026-11-16 (PR #71): a submission with more than 50 resource declarations is refused before any paid call. The independent verifier it also proposes (ADR-0063) is switched off. See [current status](../current-status.md).
 
 **Status:** Proposed (direction accepted 2026-11-10; implementation details
 under precision review). Extends ADR-0027 (untrusted ingestion), ADR-0049

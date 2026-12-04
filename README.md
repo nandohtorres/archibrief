@@ -23,7 +23,7 @@ ArchiBrief combines static Terraform checks with a workload brief and retrieved 
 
 **Tested like an adversary.** Besides the unit and trap suites, three larger Terraform submissions with planted issues, decoys and lying briefs were run through the live site and scored by hand. They found a model blind to nested configuration, a timeout on large reviews, a polite brief that steered the review, and a summary cap that cut resources alphabetically; each prompted a recorded fix, though coverage gaps and some brief influence remain. After the fixes, all three complete the AI step in 76–94 s; the 119-resource test still misses its EU data-residency breach and four critical issues in resource types the model can't see yet ([live hard tests](docs/evaluation.md#live-hard-tests), [case study](docs/case-study.md#testing-it-like-an-adversary), [timeout incident write-up](docs/incidents/2026-10-29-review-timeouts.md)).
 
-**Next: an independent verifier pass.** A second model call checks each AI finding against its cited AWS passage and the declared configuration, and findings that fail a check move to a separate "Unable to verify" section instead of being dropped. It ships switched off and is switched on only if a paired evaluation shows no lost serious catches ([current status](docs/current-status.md)). How the project got here: [project history](docs/project-history.md).
+**Every checked claim stays visible.** Server-side checks sort the model's claims into three groups: the main findings, **Disproved** (with the fact or passage that contradicts it) and **Unable to verify** (with the reason). Nothing is deleted, and a fix that fails a safety check is withheld. Before any paid step, the review's size and estimated cost are checked: a submission with more than 50 resource declarations is refused before any model call, and if token counting is unavailable the review falls back to a labeled rules-only report. A second model pass that checks each finding on its own (the verifier) is built but switched off. In its first live trial on 2026-11-16, 3 of 4 verdicts failed validation, so it stays off until that is fixed ([current status](docs/current-status.md)). How the project got here: [project history](docs/project-history.md).
 
 ## Who built it
 
@@ -41,7 +41,7 @@ The frontend exposes progress with an early architecture diagram, findings, a st
 
 The [engineering case study](docs/case-study.md) explains the tradeoffs, a reporting failure found during review, and what adversarial testing broke. The [decision records](docs/adr/README.md) give the reasoning behind each architectural choice.
 
-## What the receipts establish—and their limits
+## What the receipts establish, and their limits
 
 - A matching citation proves that a passage exists in retrieved material; it does **not** prove the passage supports the conclusion. The saved breach report includes a weak attack-chain citation and an incorrect data-transfer cost claim; [the demo audit](docs/demos.md) records both.
 - This is static review of the submitted slice, not inspection of deployed AWS resources, a complete dependency graph, a compliance certification, or a penetration test. Remote modules are neutralized before scanning.
