@@ -101,6 +101,30 @@
   color-scheme: dark;
 }
 
+/* Opt-in measurements for the redesign, using the inherited theme palette. */
+[data-redesign] {
+  --redesign-type-xs: 11px;
+  --redesign-type-sm: 13px;
+  --redesign-type-base: 16px;
+  --redesign-type-lg: 19px;
+  --redesign-type-xl: 23px;
+  --redesign-type-2xl: 28px;
+  --redesign-type-3xl: 33px;
+  --redesign-type-4xl: 40px;
+  --redesign-space-1: 8px;
+  --redesign-space-2: 16px;
+  --redesign-space-3: 24px;
+  --redesign-space-5: 40px;
+  --redesign-space-8: 64px;
+  --redesign-width-content: 1040px;
+  --redesign-width-reading: 640px;
+  --redesign-leading-body: 1.6;
+  --redesign-leading-heading: 1.2;
+  --redesign-phone-target: 44px;
+  --redesign-font-sans: var(--font-body);
+  --redesign-font-mono: var(--font-mono);
+}
+
 * {
   box-sizing: border-box;
 }
