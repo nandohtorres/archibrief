@@ -175,7 +175,7 @@ test("a saved dark theme is applied before paint, so nothing animates from light
   expect(state.heading).toBe("rgb(226, 226, 226)");
 });
 
-test("the theme button starts light, even on a dark device, and toggles dark and back", async ({
+test("the theme button starts light, even on a dark device, and persists both choices", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
@@ -186,7 +186,12 @@ test("the theme button starts light, even on a dark device, and toggles dark and
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await toggle.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(toggle).toHaveAccessibleName(/^Theme: Dark/);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await toggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 

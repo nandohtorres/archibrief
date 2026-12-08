@@ -148,6 +148,18 @@ test.describe("report chat (mocked network)", () => {
     await expect(
       chat.getByRole("button", { name: /Lambda role allows s3:\* on \*/ }).first(),
     ).toBeVisible();
+    const citedTitle = "Lambda execution role grants s3:* on *";
+    await page
+      .getByRole("list", { name: "Findings", exact: true })
+      .getByRole("button")
+      .filter({ hasNotText: citedTitle })
+      .first()
+      .click();
+    await chat
+      .getByRole("button", { name: /Lambda role allows s3:\* on \*/ })
+      .first()
+      .click();
+    await expect(page.locator("#finding-detail h3")).toHaveText(citedTitle);
     await chat.getByText("Security > SEC03").first().click();
     await expect(chat.getByText("Grant only the permissions required").first()).toBeVisible();
     await expect(chat.getByRole("link", { name: "Open the AWS source" }).first()).toHaveAttribute(

@@ -1,0 +1,117 @@
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { FIXTURE_URL, LIVE_URL, PUBLIC_URL } from "../playwright.config";
+import { fillSubmission } from "./support/submission";
+import { mockTurnstile } from "./support/turnstile";
+
+const mode = process.env.ARCHIBRIEF_REDESIGN_BASELINE;
+const destination = path.resolve(__dirname, "../../docs/screenshots/redesign-baseline-2026-12-08");
+const viewports = [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+];
+const demoIds = ["breach-pattern", "medicare-platform", "fec-database"];
+
+test.use({ timezoneId: "UTC", deviceScaleFactor: 1 });
+
+for (const { name, width, height } of viewports) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`redesign baseline: ${name}, ${theme}`, async ({ page }) => {
+      test.skip(mode !== "capture" && mode !== "verify", "Opt-in screenshot baseline");
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.addInitScript((chosen) => localStorage.setItem("archibrief-theme", chosen), theme);
+      // Serve the shipped assets locally, and keep the public submit form offline.
+      const localOrigins = [FIXTURE_URL, LIVE_URL, PUBLIC_URL];
+      await page.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        return localOrigins.includes(url.origin) && !url.pathname.startsWith("/mock-api")
+          ? route.continue()
+          : route.abort();
+      });
+      await mockTurnstile(page);
+
+      const record = async (screen: string) => {
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await page.evaluate(async () => {
+          window.scrollTo({ top: 0, behavior: "instant" });
+          await document.fonts.ready;
+        });
+        const shot = await page.screenshot({
+          fullPage: true,
+          type: "jpeg",
+          quality: 65,
+          animations: "disabled",
+          caret: "hide",
+        });
+        const file = path.join(destination, `${screen}-${name}-${theme}.jpg`);
+        if (mode === "capture") {
+          await mkdir(destination, { recursive: true });
+          await writeFile(file, shot);
+        } else {
+          const before = await readFile(file);
+          expect(shot.equals(before), `Image bytes changed in ${path.basename(file)}`).toBe(true);
+        }
+      };
+
+      await page.goto(PUBLIC_URL);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("with the receipts");
+      await expect(page.getByRole("button", { name: "Start review" })).toBeEnabled();
+      await record("landing");
+
+      // The submit form is part of the landing page. Capture its filled state,
+      // without submitting, to distinguish it from the empty landing capture.
+      await fillSubmission(page);
+      const reportName = page.getByLabel("Report name");
+      await reportName.fill("Sample payments review");
+      await reportName.blur();
+      await expect(page.getByRole("button", { name: "Start review" })).toBeEnabled();
+      await record("submit");
+
+      await captureFixtureProgress(page, record);
+      for (const id of demoIds) {
+        await page.goto(`${LIVE_URL}/?demo=${id}`);
+        await expect(page.locator("#report-heading")).toBeVisible();
+        await expect(page.getByRole("tab", { name: /^Evidence Dashboard/ })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        await expect(
+          page.getByRole("heading", { name: "Architecture", exact: true }),
+        ).toBeVisible();
+        await record(`${id}-evidence`);
+        await page.getByRole("tab", { name: /^Stakeholder/ }).click();
+        await expect(
+          page.getByRole("heading", { name: "Stakeholder Brief", exact: true }),
+        ).toBeVisible();
+        await record(`${id}-stakeholder`);
+      }
+    });
+  }
+}
+
+async function captureFixtureProgress(page: Page, record: (screen: string) => Promise<void>) {
+  const start = new Date("2026-12-08T12:00:00Z");
+  await page.addInitScript((fixtureOrigin) => {
+    // Always choose the first loading fact on this one screen.
+    if (location.origin === fixtureOrigin) Math.random = () => 0;
+  }, FIXTURE_URL);
+  await page.clock.install({ time: start });
+  await page.goto(FIXTURE_URL);
+  await page.getByRole("button", { name: "Load reference fixture" }).click();
+  await page.getByRole("button", { name: "Continue with fixture" }).click();
+  await page.locator("#preflight-expected_traffic_scale").fill("~40 requests/second at peak");
+  await page.getByRole("button", { name: "Accept shown default" }).click();
+  const begin = page.getByRole("button", { name: "Start fixture review" });
+  await expect(begin).toBeEnabled();
+  // Pause the 650ms stage timer before entering this otherwise transient view.
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 250);
+  await begin.evaluate((button: HTMLButtonElement) => button.click());
+  await expect(page.locator("#live-progress-heading")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Review progress" })).toBeVisible();
+  await record("fixture-progress");
+  await page.clock.resume();
+}

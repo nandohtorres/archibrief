@@ -15,6 +15,17 @@ test.describe("landing page", () => {
     // Visitors learn there's a daily limit before they submit; there's no key field.
     await expect(page.locator(".limits-note")).toContainText("a few run each day");
     await expect(page.getByLabel("Admin key")).toHaveCount(0);
+    await expect(page.locator(".boundary-callout")).toContainText(
+      "Before you submit: remove secrets and customer data",
+    );
+    await expect(page.getByLabel("Report name")).toBeVisible();
+    await expect(page.getByLabel("Workload brief")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Upload file" })).toBeChecked();
+    await page.getByRole("radio", { name: "Paste code" }).check();
+    await expect(page.getByRole("textbox", { name: "Terraform code" })).toBeVisible();
+    await page.getByRole("radio", { name: "Upload file" }).check();
+    await expect(page.locator("#terraform-archive")).toBeAttached();
+    await expect(page.getByRole("radiogroup", { name: "Regulatory requirements" })).toBeVisible();
 
     await page.getByRole("link", { name: "Submit your own Terraform" }).click();
     await expect(page).toHaveURL(/#submit$/);

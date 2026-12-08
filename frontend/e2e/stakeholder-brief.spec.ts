@@ -37,8 +37,13 @@ test.describe("Stakeholder Brief", () => {
     await expect(second).not.toHaveAttribute("open", "");
   });
 
-  test("printing expands every row", async ({ page }) => {
+  test("printing expands every row, hides interactive controls and keeps finding cards together", async ({
+    page,
+  }) => {
     await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("tablist", { includeHidden: true })).toHaveCSS("display", "none");
+    await expect(page.locator(".guided-actions").first()).toHaveCSS("display", "none");
+    await expect(page.locator(".brief-row").first()).toHaveCSS("break-inside", "avoid");
     await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
     const closed = page.locator("#stakeholder-panel details.brief-row:not([open])");
     await expect(closed).toHaveCount(0);

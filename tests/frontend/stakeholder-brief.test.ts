@@ -207,6 +207,26 @@ describe("Stakeholder Brief catalog", () => {
     }
   });
 
+  it("preserves the deliberately absent comparisons and pictures", () => {
+    expect(Object.entries(BRIEF_ENTRIES)
+      .filter(([, entry]) => entry.analogy === null)
+      .map(([concern]) => concern)
+      .sort()).toEqual([
+      "api_route_no_authorization",
+      "cloudfront_plain_http",
+      "database_literal_password",
+      "ebs_encryption",
+      "ec2_imdsv2",
+      "iam_administrator_access_attachment",
+      "invalid_sqs_mapping",
+      "lambda_secret_env",
+      "messaging_public_publish",
+      "nat_single",
+      "s3_encryption",
+      "versioned_retention_gap",
+    ]);
+  });
+
   it("states what the evidence shows for every concern", () => {
     for (const concern of Object.keys(BRIEF_ENTRIES)) {
       expect(
