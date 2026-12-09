@@ -5137,3 +5137,14 @@ textarea::placeholder {
   font-size: var(--redesign-type-xl);
   line-height: 1.3;
 }
+
+/* The full lane view: names are 13px now, so the text starts at the top of
+   the box and clears the finding-count chip on its bottom edge. */
+[data-review-map]:not([data-focus-map]) .architecture-node {
+  justify-content: flex-start;
+  padding-top: var(--redesign-space-1);
+}
+
+[data-review-map]:not([data-focus-map]) .architecture-node > strong {
+  line-height: 1.2;
+}
