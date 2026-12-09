@@ -4822,3 +4822,102 @@ textarea::placeholder {
     overflow-x: clip;
   }
 }
+
+/* Fixture builds only: the preview controls float on the left edge and never
+   take space in the page layout. Production builds don't render them. */
+.fixture-controls.fixture-floater {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 60;
+  width: auto;
+  max-width: min(360px, calc(100vw - 24px));
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(20, 20, 20, 0.12);
+  font-size: var(--redesign-type-sm);
+}
+
+.fixture-controls.fixture-floater[open] {
+  border-radius: var(--radius-m);
+  padding: var(--redesign-space-1) var(--redesign-space-2) var(--redesign-space-2);
+}
+
+.fixture-controls.fixture-floater > summary {
+  padding: 6px 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.fixture-controls.fixture-floater > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fixture-floater-dot {
+  color: var(--accent);
+}
+
+/* Phone header: flat and light. One row, ghost icon buttons with 44px tap
+   areas, New review as the only filled control. */
+@media (max-width: 680px) {
+  .site-header.redesign-site-header,
+  .site-header.review-dock {
+    min-height: 52px;
+    padding-inline: var(--redesign-space-2);
+    gap: var(--redesign-space-1);
+  }
+
+  .site-header .brand-emblem {
+    width: 22px;
+    height: 22px;
+  }
+
+  .site-header .brand-name {
+    font-size: var(--redesign-type-base);
+  }
+
+  .site-header .brand-tagline {
+    display: none;
+  }
+
+  .site-header .header-controls {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  .site-header .header-controls :is(.theme-toggle, .icon-button.dock-top, .dock-download) {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+  }
+
+  .site-header .header-new-review {
+    min-height: 36px;
+    height: 36px;
+    min-width: 36px;
+    padding-inline: 10px;
+    margin-right: 4px;
+    border-radius: 999px;
+  }
+}
+
+/* Same logo on every page and size: emblem plus two-tone wordmark. */
+.site-header .brand-name > span {
+  color: var(--accent);
+}
+
+@media (max-width: 680px) {
+  .site-header.review-dock .brand-emblem {
+    display: block;
+  }
+}

@@ -151,11 +151,6 @@ export function AppHeader({
           </span>
         </button>
         <div className="header-controls">
-          {!apiConfigured && (
-            <span className="mode-badge fixture">
-              <span aria-hidden="true">●</span> Fixture mode
-            </span>
-          )}
           <nav className="site-nav" aria-label="Sections">
             {sections.map((section) => (
               <a
@@ -231,8 +226,14 @@ export function AppHeader({
       </header>
       {/* Development aid only - never rendered in a build pointed at a real API. */}
       {!apiConfigured && (
-        <details className="fixture-controls">
-          <summary>Fixture preview controls</summary>
+        // A floating tab on the screen edge, so it never shifts the real layout.
+        <details className="fixture-controls fixture-floater">
+          <summary>
+            <span className="fixture-floater-dot" aria-hidden="true">
+              ●
+            </span>{" "}
+            Fixture preview controls
+          </summary>
           <div className="preview-buttons" aria-label="Preview application state">
             {previews.map((preview) => (
               <button
