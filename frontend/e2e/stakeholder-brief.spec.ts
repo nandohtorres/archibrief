@@ -82,10 +82,13 @@ test.describe("Stakeholder Brief", () => {
       viewport: window.innerWidth,
     }));
     expect(widths.document).toBeLessThanOrEqual(widths.viewport);
-    // On a phone the list comes before any expanded card.
+    // Step 8: the priority card opens on load on phones too, and still fits.
     await page.reload();
     await page.getByRole("tab", { name: /^Stakeholder/ }).click();
-    await expect(page.locator("#stakeholder-panel details.brief-row[open]")).toHaveCount(0);
+    await expect(page.locator("#stakeholder-panel details.brief-row[open]")).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      375,
+    );
   });
 
   test("on a narrow phone each row's arrow stays on the severity line", async ({ page }) => {
@@ -140,7 +143,7 @@ for (const { width, height, colorScheme } of [
     );
     await page.goto(bank);
     await page.getByRole("tab", { name: "Stakeholder" }).click();
-    await page.getByRole("button", { name: "Open recommended first action" }).press("Enter");
+    // Step 8: the priority card is open on load.
     const card = page.locator("#stakeholder-panel details.brief-row[open]");
     await expect(card).toHaveCount(1);
     await expect(card.locator(".brief-story-section > h5, .finding-architecture > h5")).toHaveText([

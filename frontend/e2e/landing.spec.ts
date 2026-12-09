@@ -48,17 +48,25 @@ test.describe("landing page", () => {
       ({ record }) => record.finding_id === "e0eff08e-bd54-4d2f-bb01-ac17890eb13d",
     )!.record;
     const example = page.getByRole("region", { name: "One finding, two readers" });
+    // Step 8: one card, swapped in place by a centered Engineer | Stakeholder switch.
     const cards = example.getByRole("article");
-    await expect(cards).toHaveCount(2);
-    await expect(cards.first()).toContainText(record.finding);
+    const switcher = example.getByRole("group", { name: "Reader" });
+    await expect(cards).toHaveCount(1);
+    await expect(switcher.getByRole("button", { name: "Engineer" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(cards).toContainText(record.finding);
     for (const field of [record.risk_impact, record.evidence, record.recommendation]) {
-      await expect(cards.first()).toContainText(field);
+      await expect(cards).toContainText(field);
     }
+    await switcher.getByRole("button", { name: "Stakeholder" }).click();
+    await expect(cards).toHaveCount(1);
     const entry = BRIEF_ENTRIES.ec2_imdsv2;
-    await expect(cards.last()).toContainText(entry.title);
-    await expect(cards.last()).toContainText(entry.risk);
-    await expect(cards.last().getByText("In farm terms", { exact: true })).toHaveCount(0);
-    await expect(cards.last()).toContainText(entry.work);
+    await expect(cards).toContainText(entry.title);
+    await expect(cards).toContainText(entry.risk);
+    await expect(cards.getByText("In farm terms", { exact: true })).toHaveCount(0);
+    await expect(cards).toContainText(entry.work);
     await expect(example.getByRole("button", { name: /simple|detailed/i })).toHaveCount(0);
     const map = page.getByRole("region", { name: "Architecture drawn from the code" });
     const resource = map.getByRole("button", { name: /ec2-vulnerable-proxy-server/ });
@@ -127,10 +135,15 @@ test.describe("landing page", () => {
 
   test("a header link opens its home page section from a report", async ({ page }) => {
     await page.goto(LIVE_URL);
+    // Site pages keep the section links.
+    await page.getByRole("navigation", { name: "Sections" }).getByText("How it works").click();
+    await expect(page.locator("#how-heading")).toBeInViewport();
     await page.getByRole("link", { name: "See a demo review" }).click();
     await expect(page.locator("#report-heading")).toBeVisible();
-    await page.getByRole("navigation", { name: "Sections" }).getByText("How it works").click();
+    // Step 8: the review bar drops the section links; New review leads home.
+    await expect(page.getByRole("navigation", { name: "Sections" })).toBeHidden();
+    await page.getByRole("button", { name: "New review" }).click();
     await expect(page.locator("#report-heading")).toHaveCount(0);
-    await expect(page.locator("#how-heading")).toBeInViewport();
+    await expect(page.locator("#submit")).toBeInViewport();
   });
 });

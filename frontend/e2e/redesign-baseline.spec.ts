@@ -10,7 +10,9 @@ const step3Mode = process.env.ARCHIBRIEF_REDESIGN_STEP3;
 const step4Mode = process.env.ARCHIBRIEF_REDESIGN_STEP4;
 const step5Mode = process.env.ARCHIBRIEF_REDESIGN_STEP5;
 const step6Mode = process.env.ARCHIBRIEF_REDESIGN_STEP6;
-const step7Mode = process.env.ARCHIBRIEF_REDESIGN_STEP7;
+// Step 8 captures like step 7 (contrast and copy checks), into its own folder.
+const step8Mode = process.env.ARCHIBRIEF_REDESIGN_STEP8;
+const step7Mode = process.env.ARCHIBRIEF_REDESIGN_STEP7 ?? step8Mode;
 const localMode = step7Mode ?? step6Mode ?? step5Mode ?? step4Mode;
 const mode = localMode ?? step3Mode ?? process.env.ARCHIBRIEF_REDESIGN_BASELINE;
 if (!localMode && !step3Mode && mode === "capture") {
@@ -24,13 +26,15 @@ const step3Destination = path.resolve(
 const localDestination = path.resolve(
   __dirname,
   "../../docs/screenshots/local",
-  step7Mode
-    ? "redesign-step7-2026-12-09"
-    : step6Mode
-      ? "redesign-step6-2026-12-09"
-      : step5Mode
-        ? "redesign-step5-2026-12-09"
-        : "redesign-step4-2026-12-08",
+  step8Mode
+    ? "redesign-step8-2026-12-09"
+    : step7Mode
+      ? "redesign-step7-2026-12-09"
+      : step6Mode
+        ? "redesign-step6-2026-12-09"
+        : step5Mode
+          ? "redesign-step5-2026-12-09"
+          : "redesign-step4-2026-12-08",
 );
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
@@ -59,7 +63,7 @@ for (const { name, width, height } of viewports) {
       await mockTurnstile(page);
 
       const openRecommended = async () => {
-        await page.getByRole("button", { name: "Open recommended first action" }).click();
+        // Step 8: the priority finding is open on load; reveal its map on phones.
         const showMap = page.getByRole("button", { name: "Show on map", exact: true });
         if (name === "phone" && (await showMap.isVisible())) await showMap.click();
       };
@@ -182,6 +186,13 @@ for (const { name, width, height } of viewports) {
         ).toBeVisible();
         if (localMode) await openRecommended();
         await record(`${id}-evidence`);
+        if (step8Mode && id === "breach-pattern") {
+          const overview = page.locator("#architecture-impact");
+          await overview.getByRole("button", { name: "Show all 12 resources" }).click();
+          await expect(overview.locator(".architecture-node")).toHaveCount(12);
+          await record(`${id}-show-all`);
+          await overview.getByRole("button", { name: "Show the focused map" }).click();
+        }
         await page.getByRole("tab", { name: /^Stakeholder/ }).click();
         await expect(
           page

@@ -27,6 +27,8 @@ test.describe("demo reviews from saved files", () => {
   test("corrections accompany saved answers and both downloads", async ({ page }) => {
     await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
     await expect(page.locator("#report-heading")).toBeVisible();
+    // Step 8: the fine print sits in the collapsed "About these answers".
+    await page.locator("#ask-review details.chat-about > summary").click();
     await expect(
       page.getByRole("complementary", { name: "Saved answer corrections" }),
     ).toBeVisible();

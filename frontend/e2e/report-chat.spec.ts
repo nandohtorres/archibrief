@@ -132,11 +132,12 @@ test.describe("report chat (mocked network)", () => {
     });
 
     const chat = page.locator("#ask-review");
-    const askFromDock = page.getByRole("button", { name: "Ask questions", exact: true });
-    await askFromDock.press("Enter");
-    await expect(page.getByLabel("Ask about this architecture review")).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(askFromDock).toBeFocused();
+    // Step 8: the bar has no "Ask questions" button; the chat is a section
+    // headed "Ask about this architecture" with its input in view.
+    await expect(
+      chat.getByRole("heading", { name: "Ask about this architecture", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Ask about this architecture review")).toBeEditable();
     await expect(chat.getByText("2 of 5 questions left on this review")).toBeVisible();
     await expect(
       chat.getByRole("button", { name: /Which issues should I fix first/ }),

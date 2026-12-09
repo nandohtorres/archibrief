@@ -46,9 +46,12 @@ test("the overview applies a resource filter without changing the counts on its 
   await expect(internet).toBeVisible();
   await internet.press("Enter");
   await expect(page.getByRole("heading", { name: "No findings match" })).toBeVisible();
-  await page.getByRole("button", { name: "Open recommended first action" }).press("Enter");
+  // Step 8: no "Open recommended first action" to reset the list; clearing
+  // the map filter and the search brings every finding back.
+  await page.getByRole("button", { name: "Clear map filter" }).press("Enter");
   await expect(page.locator(".map-filter")).toHaveCount(0);
-  await expect(page.locator("#finding-detail-heading")).toContainText("attack chain");
+  await page.getByRole("searchbox", { name: "Find findings" }).clear();
+  await expect(list.locator(":scope > li")).toHaveCount(12);
 });
 
 test("opening findings changes only the card map and only attached boxes light up", async ({
@@ -58,7 +61,7 @@ test("opening findings changes only the card map and only attached boxes light u
   const overview = page.locator("#architecture-impact .architecture-board");
   await expect(overview).toBeVisible();
   const overviewBefore = await overview.innerHTML();
-  await page.getByRole("button", { name: "Open recommended first action" }).click();
+  // The priority finding (the attack chain) is open on load.
   const location = page.getByRole("region", { name: "Location of this finding" });
   const attached = location.locator('[data-map-mark="attached"]');
   await expect(attached).toHaveCount(1);
@@ -66,15 +69,15 @@ test("opening findings changes only the card map and only attached boxes light u
   await expect(location.locator('[data-map-mark="context"]').first()).toBeVisible();
   await expect(location).toContainText("Highlighted resources:");
   const cardBoard = location.locator(".architecture-board");
-  expect(
-    await cardBoard
+  // Both focused maps draw the same graph edges; the geometry follows each
+  // card's width since step 8, so compare the edges rather than their paths.
+  const edgeIds = (board: typeof overview) =>
+    board
       .locator(".architecture-edge")
-      .evaluateAll((edges) => edges.map((edge) => edge.getAttribute("d"))),
-  ).toEqual(
-    await overview
-      .locator(".architecture-edge")
-      .evaluateAll((edges) => edges.map((edge) => edge.getAttribute("d"))),
-  );
+      .evaluateAll((edges) =>
+        edges.map((edge) => `${edge.getAttribute("data-from")}>${edge.getAttribute("data-to")}`),
+      );
+  expect(await edgeIds(cardBoard)).toEqual(await edgeIds(overview));
   await page
     .locator(".finding-list > li > button")
     .filter({ hasText: "versioning enabled" })
@@ -83,7 +86,6 @@ test("opening findings changes only the card map and only attached boxes light u
   expect(await overview.innerHTML()).toBe(overviewBefore);
 
   await page.goto(medicare);
-  await page.getByRole("button", { name: "Open recommended first action" }).click();
   await expect(location).toContainText("Not placed on the map.");
   await expect(cardBoard).toHaveCount(0);
   await expect(location).not.toContainText(/whole.account/i);
@@ -96,7 +98,6 @@ for (const width of [1440, 390]) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await page.addInitScript((chosen) => localStorage.setItem("archibrief-theme", chosen), theme);
       await page.goto(bank);
-      await page.getByRole("button", { name: "Open recommended first action" }).click();
       const location = page.getByRole("region", { name: "Location of this finding" });
       const drawing = location.locator(".architecture-canvas");
 
@@ -135,18 +136,16 @@ for (const width of [1440, 390]) {
 
       const overview = page.locator("#architecture-impact");
       const viewport = overview.locator(".architecture-canvas");
-      const scrollCue = overview.getByText("Scroll sideways to see all lanes");
-      if (width === 1440) {
-        await expect(scrollCue).toHaveCount(0);
-        for (const canvas of [viewport, drawing]) {
-          expect(await canvas.evaluate((element) => element.scrollWidth)).toBe(
-            await canvas.evaluate((element) => element.clientWidth),
-          );
-        }
-        expect((await viewport.boundingBox())!.width).toBeGreaterThan(1040);
-      } else {
-        await expect(scrollCue).toBeVisible();
+      // Step 8: the focused maps fit their cards at both widths (the phone
+      // map stacks top to bottom), so neither scrolls sideways, and the
+      // overview stays inside the 1040px content width.
+      await expect(overview.getByText("Scroll sideways to see all lanes")).toHaveCount(0);
+      for (const canvas of [viewport, drawing]) {
+        expect(await canvas.evaluate((element) => element.scrollWidth)).toBe(
+          await canvas.evaluate((element) => element.clientWidth),
+        );
       }
+      expect((await viewport.boundingBox())!.width).toBeLessThanOrEqual(1040);
       const visibleRightmostBox = await viewport.evaluate((canvas) => {
         canvas.scrollLeft = canvas.scrollWidth;
         const viewport = canvas.getBoundingClientRect();

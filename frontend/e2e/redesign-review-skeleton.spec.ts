@@ -5,7 +5,7 @@ import { LIVE_URL } from "../playwright.config";
 const bank = `${LIVE_URL}/?demo=breach-pattern`;
 const bankPriority = "d4831d89-2615-442e-bf98-81d30627e116";
 
-test("the first action clears only blocking filters and focuses the open finding in each reader", async ({
+test("the priority finding opens on load in each reader without scrolling past the banner", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -14,24 +14,15 @@ test("the first action clears only blocking filters and focuses the open finding
   await expect(banner).toContainText("7 high risk");
   await expect(banner).toContainText("4 to review");
   await expect(banner).toContainText("6 confirmed by a rule or independent check");
-
-  await page.getByRole("button", { name: "medium risk", exact: true }).click();
-  await page.getByRole("searchbox", { name: "Find findings" }).fill("versioning");
-  await page.getByRole("combobox", { name: "Sort" }).selectOption("title");
-  const target = page.getByRole("button", { name: "Open recommended first action" });
-  await target.press("Enter");
-  await expect(page.getByRole("searchbox", { name: "Find findings" })).toHaveValue("");
-  await expect(page.getByRole("button", { name: "All (12)", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByRole("combobox", { name: "Sort" })).toHaveValue("title");
-  const engineerHeading = page.locator("#finding-detail-heading");
-  await expect(engineerHeading).toBeFocused();
-  await expect(engineerHeading).toContainText("attack chain");
+  // Step 8 removed "Open recommended first action": the evidence-ranked
+  // priority finding is already open, and the page stays at the top.
+  await expect(page.getByRole("button", { name: "Open recommended first action" })).toHaveCount(0);
   await expect(page.locator(".finding-list > li > button[aria-expanded=true]")).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(target).toBeFocused();
+  await expect(page.locator("#finding-detail-heading")).toContainText("attack chain");
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(50);
+  await expect(banner).toBeInViewport();
+  // Critical and high rows carry the red edge.
+  await expect(page.locator(".finding-list > li[data-urgent]")).toHaveCount(7);
 
   const detailed = page.getByRole("button", { name: "Detailed", exact: true });
   await expect(detailed).toHaveAttribute("aria-pressed", "true");
@@ -43,70 +34,61 @@ test("the first action clears only blocking filters and focuses the open finding
 
   await page.getByRole("tab", { name: "Stakeholder" }).click();
   await expect(detailed).toHaveCount(0);
-  await page.locator("details.brief-row > summary").nth(1).press("Space");
   await expect(page.locator("details.brief-row[open]")).toHaveCount(1);
-  await target.press("Space");
-  await expect(page.locator(`#brief-${bankPriority} [data-finding-heading]`)).toBeFocused();
-  await expect(page.locator("details.brief-row[open]")).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(target).toBeFocused();
+  await expect(page.locator(`#brief-${bankPriority}`)).toHaveAttribute("open", "");
 });
 
-test("phone dock wraps without horizontal overflow and keeps jump targets below it", async ({
-  page,
-}) => {
+test("phone bar keeps one row of 44px controls without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(bank);
   const dock = page.locator(".review-dock");
   await expect(page.locator("#report-heading")).toBeVisible();
   const home = dock.getByRole("button", { name: "ArchiBrief home" });
-  const reader = dock.getByRole("tablist");
-  const theme = dock.getByRole("button", { name: /^Theme:/ });
-  const ask = dock.getByRole("button", { name: "Ask questions" });
-  expect((await theme.boundingBox())!.y).toBe((await ask.boundingBox())!.y);
-  expect((await reader.boundingBox())!.y).toBeGreaterThanOrEqual(
-    (await home.boundingBox())!.y + (await home.boundingBox())!.height,
-  );
-  expect((await reader.getByRole("tab", { name: "Engineer" }).boundingBox())!.y).toBe(
-    (await reader.getByRole("tab", { name: "Stakeholder" }).boundingBox())!.y,
-  );
-  const controls = await dock.evaluate((element) =>
-    Array.from(element.querySelectorAll("button"))
-      .map((button) => button.getBoundingClientRect())
-      .filter((box) => box.width > 0)
-      .map(({ width, height }) => ({ width, height })),
-  );
-  for (const { width, height } of controls) {
-    expect(width).toBeGreaterThanOrEqual(44);
-    expect(height).toBeGreaterThanOrEqual(44);
+  const controls = [
+    dock.getByRole("button", { name: "New review" }),
+    dock.getByRole("button", { name: "Download", exact: true }),
+    dock.getByRole("button", { name: /^Theme:/ }),
+    dock.getByRole("button", { name: "Back to top" }),
+  ];
+  // Step 8: no reader switch, "Ask questions" or "Top" text in the bar.
+  await expect(dock.getByRole("tablist")).toHaveCount(0);
+  await expect(dock.getByRole("button", { name: "Ask questions" })).toHaveCount(0);
+  await expect(dock.getByRole("button", { name: "Top", exact: true })).toHaveCount(0);
+  const homeBox = (await home.boundingBox())!;
+  for (const control of controls) {
+    const box = (await control.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    // One row: every control sits within the logo's band.
+    expect(box.y).toBeLessThan(homeBox.y + homeBox.height);
+    expect(box.y + box.height).toBeGreaterThan(homeBox.y);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-  await ask.press("Enter");
-  const chat = page.getByRole("heading", { name: "Ask ArchiBrief about this review" });
-  // Saved demos use suggested questions. Their typed question field is disabled.
-  await expect(chat).toBeFocused();
-  const dockPosition = (await dock.boundingBox())!;
-  expect(dockPosition.y).toBeGreaterThanOrEqual(0);
-  expect((await chat.boundingBox())!.y).toBeGreaterThan(dockPosition.y + dockPosition.height);
-  await page.keyboard.press("Escape");
-  await expect(ask).toBeFocused();
+  // The in-page reader switch sits below the banner, in one row.
+  const reader = page.locator(".reader-switch-row").getByRole("tablist");
+  expect((await reader.getByRole("tab", { name: "Engineer" }).boundingBox())!.y).toBe(
+    (await reader.getByRole("tab", { name: "Stakeholder" }).boundingBox())!.y,
+  );
 
-  const top = dock.getByRole("button", { name: "Top" });
+  const top = controls[3];
+  await page.mouse.wheel(0, 2000);
   await top.press("Space");
   await expect(page.locator("#report-heading")).toBeFocused();
+  const dockPosition = (await dock.boundingBox())!;
+  expect(dockPosition.y).toBeGreaterThanOrEqual(0);
   await page.keyboard.press("Escape");
   await expect(top).toBeFocused();
 });
 
-test("an empty report has no first action and retains the review context", async ({ page }) => {
+test("an empty report opens no finding and retains the review context", async ({ page }) => {
   await page.route("**/demos/reports/breach-pattern.json", (route) =>
     route.fulfill({ json: { ...fixtureReport, findings: [] } }),
   );
   await page.goto(bank);
   await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open recommended first action" })).toHaveCount(0);
+  await expect(page.locator("#finding-detail")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Workload context" })).toBeVisible();
   await expect(page.getByLabel("Analysis quality")).toBeVisible();
 });

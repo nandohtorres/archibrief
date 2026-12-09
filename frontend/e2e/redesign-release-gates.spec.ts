@@ -67,7 +67,8 @@ for (const demo of demos) {
       let referenceHtml: string | undefined;
       for (const reader of readers) {
         await page.getByRole("tab", { name: reader }).click();
-        for (const name of ["Download", "Download from dock"]) {
+        // Step 8: one Download menu, in the bar.
+        for (const name of ["Download"]) {
           const toggle = page.getByRole("button", { name, exact: true });
           const html = await download(page, toggle, "Download report");
           const json = await download(page, toggle, "Export JSON");
@@ -135,9 +136,9 @@ for (const demo of demos) {
   });
 }
 
-test("both Download menus support the keyboard and restore focus", async ({ page }) => {
+test("the Download menu supports the keyboard and restores focus", async ({ page }) => {
   await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
-  for (const name of ["Download from dock", "Download"]) {
+  for (const name of ["Download"]) {
     const toggle = page.getByRole("button", { name, exact: true });
     await toggle.focus();
     await page.keyboard.press("Enter");
@@ -165,7 +166,7 @@ for (const reader of readers) {
     await page.addInitScript(() => localStorage.setItem("archibrief-theme", "dark"));
     await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
     await page.getByRole("tab", { name: reader }).click();
-    await page.getByRole("button", { name: "Open recommended first action" }).click();
+    // Step 8: the priority finding is already open in both readers.
     if (reader === "Engineer") {
       // Print must include findings hidden by the reader's current filter.
       await page.getByRole("searchbox", { name: "Find findings" }).fill("does not exist");
@@ -214,7 +215,6 @@ for (const reader of readers) {
       if (reader === "Engineer") {
         await page.emulateMedia({ media: "screen" });
         await page.getByRole("searchbox", { name: "Find findings" }).clear();
-        await page.getByRole("button", { name: "Open recommended first action" }).click();
         await page.emulateMedia({ media: "print" });
       }
       await mkdir(screenshots, { recursive: true });
@@ -235,7 +235,7 @@ test("a saved answer says when the review cannot determine the answer", async ({
     readFileSync(path.join(files, "chats", "medicare-platform.json"), "utf8"),
   ) as DemoChat;
   const question = saved.suggested.find((item) => item.status === "not_determinable")!;
-  const chat = page.getByRole("region", { name: "Ask ArchiBrief about this review" });
+  const chat = page.getByRole("region", { name: "Ask about this architecture" });
   await chat.getByRole("button", { name: question.question, exact: true }).click();
   await expect(
     chat.getByText("ArchiBrief · Not determinable from this review", { exact: true }),
@@ -274,9 +274,11 @@ for (const theme of themes) {
     await page.addInitScript((value) => localStorage.setItem("archibrief-theme", value), theme);
     await page.route("**/mock-api/**", (route) => route.abort());
     await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
-    const chat = page.getByRole("region", { name: "Ask ArchiBrief about this review" });
-    await page.getByRole("button", { name: "Ask questions" }).click();
-    await expect(chat.getByRole("heading")).toBeFocused();
+    const chat = page.getByRole("region", { name: "Ask about this architecture" });
+    // Step 8: no "Ask questions" button in the bar; the fine print is folded
+    // into "About these answers" under the input.
+    await chat.scrollIntoViewIfNeeded();
+    await chat.getByText("About these answers", { exact: true }).click();
     await expect(chat.getByText("Bound to this report snapshot")).toBeVisible();
     await expect(chat.getByText("Example answers", { exact: true })).toBeVisible();
     await expect(
@@ -295,7 +297,7 @@ for (const theme of themes) {
     await prompts.first().click();
     await expect(chat.getByLabel("Citations").first()).toBeVisible();
     await expect(chat.getByLabel("Cited finding correction").first()).toBeVisible();
-    await page.getByRole("button", { name: "Open recommended first action" }).click();
+    // The priority finding opened on load; its map waits behind "Show on map".
     await page.getByRole("button", { name: "Show on map", exact: true }).click();
     await expect(page.locator("[data-map-mark=attached]").first()).toBeVisible();
     expect(await findContrastFailures(page)).toEqual([]);
@@ -327,14 +329,21 @@ for (const theme of themes) {
       await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toBeVisible();
       await verify();
       await record("privacy");
+      // Step 8: a bad demo link says the demo could not be found.
       await page.goto(`${LIVE_URL}/?demo=missing-demo`);
       await expect(
-        page.getByRole("heading", { name: "The report was not published" }),
+        page.getByRole("heading", { name: "This demo could not be found" }),
       ).toBeVisible();
+      await expect(page.getByText("The report was not published")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Edit submission" })).toHaveCount(0);
       await verify();
       await record("error");
+      await page.getByRole("button", { name: "Back to the demos" }).click();
+      await expect(page.locator("#samples-heading")).toBeInViewport();
+      await expect(page).not.toHaveURL(/demo=/);
       await page.goto(FIXTURE_URL);
-      await page.getByText("Fixture preview controls", { exact: true }).click();
+      // Step 8: the fixture controls are a floating details tab.
+      await page.locator("details.fixture-floater > summary").click();
       await expect(page.getByRole("button", { name: "Preflight", exact: true })).toBeVisible();
       await verify();
     });
