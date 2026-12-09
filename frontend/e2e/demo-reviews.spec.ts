@@ -124,7 +124,9 @@ test.describe("demo reviews from saved files", () => {
     await expect(page.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
     await page.getByRole("tab", { name: /^Stakeholder/ }).click();
     await expect(
-      page.getByRole("heading", { name: "Stakeholder Brief", exact: true }),
+      page
+        .getByRole("tabpanel", { name: "Stakeholder" })
+        .getByRole("heading", { name: "Findings", exact: true }),
     ).toBeVisible();
     expect(apiCalls).toEqual([]);
   });

@@ -317,48 +317,28 @@ export function StakeholderBrief({
     onSelectFinding,
   });
   return (
-    <div className="guided-report stakeholder-brief" ref={root}>
-      <span className="guided-eyebrow">Stakeholder · same evidence, plain language</span>
-      <h2>Stakeholder Brief</h2>
-      {name && <p className="brief-workload">{name}</p>}
-      <p className="guided-intro">{introText(report, model)}</p>
-
-      <aside className="scope-note" aria-label="Review coverage">
-        <strong>Review coverage</strong>
-        <p>{coverage.headline}</p>
-        <details>
-          <summary>Coverage details</summary>
-          <ul>
-            {coverage.details.map((detail) => (
-              <li key={detail}>{detail}</li>
-            ))}
-          </ul>
-        </details>
-      </aside>
-
-      <p className="brief-legend">
-        <strong>Commitment labels</strong> ({Object.values(TIER_LABELS).join(", ")}): {TIER_LEGEND}{" "}
-        {SAFETY_SENTENCE}
-      </p>
+    <div className="stakeholder-brief" ref={root}>
+      <div className="finding-section-heading">
+        <h2>Findings</h2>
+      </div>
 
       {model.rows.length > 0 && (
-        <>
-          <h3 className="guided-section-heading">Findings that need a decision</h3>
-          <div className="guided-findings brief-findings">
-            {model.rows.map((row) => (
-              <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
-            ))}
-          </div>
-        </>
+        <div className="guided-findings brief-findings">
+          {model.rows.map((row) => (
+            <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
+          ))}
+        </div>
       )}
 
       {model.noAction.length > 0 && (
         <>
-          <h3 className="guided-section-heading">No action proposed</h3>
-          <p className="guided-section-note">
-            These findings have an explicit no-action assessment. That is not a safety guarantee;
-            check their evidence and any reviewer corrections.
-          </p>
+          <div className="brief-secondary">
+            <h3 className="guided-section-heading">No action proposed</h3>
+            <p className="guided-section-note">
+              These findings have an explicit no-action assessment. That is not a safety guarantee;
+              check their evidence and any reviewer corrections.
+            </p>
+          </div>
           <div className="guided-findings brief-findings">
             {model.noAction.map((row) => (
               <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
@@ -367,23 +347,46 @@ export function StakeholderBrief({
         </>
       )}
 
-      <details className="brief-jobs">
-        <summary>Different protections do different jobs</summary>
-        <p>
-          No single control covers everything, and not every system needs every control. This review
-          only checks some of them.
-        </p>
-        <dl>
-          {protectionJobs(model).map((job) => (
-            <div key={job.name}>
-              <dt>{job.name}</dt>
-              <dd>
-                {job.job} <em>{job.status}</em>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </details>
+      <div className="brief-secondary">
+        <details className="brief-about">
+          <summary>About this brief</summary>
+          {name && <p className="brief-workload">{name}</p>}
+          <p className="guided-intro">{introText(report, model)}</p>
+          <aside className="scope-note" aria-label="Review coverage">
+            <strong>Review coverage</strong>
+            <p>{coverage.headline}</p>
+            <details>
+              <summary>Coverage details</summary>
+              <ul>
+                {coverage.details.map((detail) => (
+                  <li key={detail}>{detail}</li>
+                ))}
+              </ul>
+            </details>
+          </aside>
+          <p className="brief-legend">
+            <strong>Commitment labels</strong> ({Object.values(TIER_LABELS).join(", ")}):{" "}
+            {TIER_LEGEND} {SAFETY_SENTENCE}
+          </p>
+        </details>
+        <details className="brief-jobs">
+          <summary>Different protections do different jobs</summary>
+          <p>
+            No single control covers everything, and not every system needs every control. This
+            review only checks some of them.
+          </p>
+          <dl>
+            {protectionJobs(model).map((job) => (
+              <div key={job.name}>
+                <dt>{job.name}</dt>
+                <dd>
+                  {job.job} <em>{job.status}</em>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      </div>
     </div>
   );
 }

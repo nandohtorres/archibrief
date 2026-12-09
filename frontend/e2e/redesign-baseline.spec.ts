@@ -144,7 +144,9 @@ for (const { name, width, height } of viewports) {
         await record(`${id}-evidence`);
         await page.getByRole("tab", { name: /^Stakeholder/ }).click();
         await expect(
-          page.getByRole("heading", { name: "Stakeholder Brief", exact: true }),
+          page
+            .getByRole("tabpanel", { name: "Stakeholder" })
+            .getByRole("heading", { name: "Findings", exact: true }),
         ).toBeVisible();
         if (step5Mode) await openRecommended();
         await record(`${id}-stakeholder`);

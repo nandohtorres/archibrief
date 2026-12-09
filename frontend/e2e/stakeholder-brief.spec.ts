@@ -14,12 +14,14 @@ test.describe("Stakeholder Brief", () => {
 
   test("shows the brief with tiers and no money", async ({ page }) => {
     const panel = page.locator("#stakeholder-panel");
-    await expect(
-      panel.getByRole("heading", { name: "Stakeholder Brief", exact: true }),
-    ).toBeVisible();
-    await expect(panel).toContainText("not a new review");
-    await expect(panel).toContainText("saved before ArchiBrief recorded review scope");
-    await expect(panel).toContainText(
+    await expect(panel.getByRole("heading", { name: "Findings", exact: true })).toBeVisible();
+    const about = panel.locator("details.brief-about");
+    await expect(about).not.toHaveAttribute("open", "");
+    await expect(panel.getByRole("complementary", { name: "Review coverage" })).toBeHidden();
+    await about.locator(":scope > summary").click();
+    await expect(about).toContainText("not a new review");
+    await expect(about).toContainText("saved before ArchiBrief recorded review scope");
+    await expect(about).toContainText(
       "Typical overall commitment, not a quote or a verified estimate.",
     );
     const text = await panel.innerText();
@@ -107,6 +109,22 @@ test.describe("Stakeholder Brief", () => {
     expect(offsets.length).toBeGreaterThan(0);
     for (const offset of offsets) expect(offset).toBeLessThan(12);
   });
+});
+
+test("the stakeholder list starts at Findings and uses the Engineer list width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(bank);
+  const engineer = (await page.getByRole("list", { name: "Findings", exact: true }).boundingBox())!;
+  await page.getByRole("tab", { name: "Stakeholder" }).click();
+  const brief = page.locator(".stakeholder-brief");
+  await expect(brief.locator(":scope > :nth-child(1) > h2")).toHaveText("Findings");
+  const list = brief.locator(":scope > :nth-child(2)");
+  await expect(list.locator(".brief-row").first()).toBeVisible();
+  const stakeholder = (await list.boundingBox())!;
+  expect(stakeholder.width).toBe(engineer.width);
+  expect(stakeholder.x).toBe(engineer.x);
 });
 
 for (const { width, height, colorScheme } of [

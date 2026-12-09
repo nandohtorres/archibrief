@@ -4696,6 +4696,28 @@ textarea::placeholder {
   font-family: var(--redesign-font-sans);
 }
 
+.stakeholder-brief :is(.brief-row-body > p, .brief-row-body .reviewer-note, .brief-story-section) {
+  max-width: var(--redesign-width-reading);
+}
+
+.brief-secondary {
+  padding: var(--redesign-space-2);
+}
+
+.brief-about {
+  max-width: var(--redesign-width-reading);
+  padding-inline: var(--redesign-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.brief-about > summary {
+  align-content: center;
+  min-height: var(--redesign-phone-target);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .claims-slot:empty {
   display: none;
 }
