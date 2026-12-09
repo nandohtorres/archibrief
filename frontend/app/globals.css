@@ -4921,3 +4921,203 @@ textarea::placeholder {
     display: block;
   }
 }
+
+/* The focused map (step 8): the demo diagram's look, drawn from the graph.
+   Rounded boxes outlined by risk, network plumbing as a dashed zone,
+   attachments as a subtitle, and a count marker on the corner. */
+.architecture-shell[data-focus-map] .architecture-canvas {
+  padding: 0;
+  background-image: none;
+}
+
+.focus-zone {
+  position: absolute;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.focus-zone-label {
+  display: block;
+  overflow: hidden;
+  padding: var(--redesign-space-1) var(--redesign-space-2);
+  color: var(--text-muted);
+  font: 600 var(--redesign-type-xs) / 1.4 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.focus-zone-count {
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--text-muted);
+  color: var(--surface);
+  font: 600 var(--redesign-type-xs) / 1 var(--font-mono);
+}
+
+.focus-zone[data-risk="high"] .focus-zone-count {
+  background: var(--critical);
+}
+
+.focus-zone[data-risk="review"] .focus-zone-count {
+  background: var(--warning);
+}
+
+.architecture-shell p.focus-note {
+  max-width: none;
+}
+
+[data-finding-map] .focus-zone[data-map-mark="contains-attached"] {
+  border: 2px solid var(--accent);
+}
+
+.architecture-node.focus-node {
+  gap: 2px;
+  padding: var(--redesign-space-1) var(--redesign-space-2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-m);
+}
+
+.architecture-node.focus-node[data-risk="high"] {
+  border: 2px solid var(--critical);
+}
+
+.architecture-node.focus-node[data-risk="review"] {
+  border: 2px solid var(--warning);
+}
+
+[data-review-map] .architecture-node.focus-node[aria-pressed="true"] {
+  border-color: var(--focus);
+}
+
+.architecture-node.focus-node[data-holds-selected] {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.focus-node .architecture-node-type {
+  font: 600 var(--redesign-type-xs) / 1.3 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.architecture-node.focus-node > strong {
+  font: 600 var(--redesign-type-sm) / 1.3 var(--font-mono);
+}
+
+.focus-node-subtitle {
+  color: var(--text-muted);
+  font: var(--redesign-type-sm) / 1.3 var(--font-body);
+}
+
+/* The count marker: a numbered circle on the box corner, coloured by risk. */
+.architecture-node.focus-node .architecture-node-count {
+  top: -11px;
+  right: -11px;
+  bottom: auto;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--text-muted);
+  color: var(--surface);
+  font: 600 var(--redesign-type-xs) / 1 var(--font-mono);
+}
+
+.architecture-node.focus-node .architecture-node-count[data-has-findings="true"] {
+  border-color: var(--surface);
+  color: var(--surface);
+}
+
+.architecture-node.focus-node .architecture-node-count:empty {
+  display: none;
+}
+
+.architecture-node.focus-node[data-risk="high"] .architecture-node-count {
+  background: var(--critical);
+}
+
+.architecture-node.focus-node[data-risk="review"] .architecture-node-count {
+  background: var(--warning);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.legend-dot[data-risk="high"] {
+  border-color: var(--critical);
+  background: var(--critical);
+}
+
+.legend-dot[data-risk="review"] {
+  border-color: var(--warning);
+  background: var(--warning);
+}
+
+[data-review-map] .diagram-legend {
+  align-items: center;
+  gap: var(--redesign-space-1) var(--redesign-space-3);
+  padding: var(--redesign-space-1) var(--redesign-space-2);
+  font-size: var(--redesign-type-sm);
+}
+
+.diagram-legend .focus-toggle {
+  min-height: var(--redesign-phone-target);
+  margin-left: auto;
+}
+
+.focus-note {
+  margin: 0;
+  padding: var(--redesign-space-1) var(--redesign-space-2);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--redesign-type-sm);
+}
+
+[data-finding-map] .architecture-node.focus-node[data-map-mark="contains-attached"] {
+  border: 2px solid var(--accent);
+}
+
+.architecture-folded ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--redesign-space-1);
+  margin: 0 0 var(--redesign-space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-folded .button {
+  min-height: var(--redesign-phone-target);
+  white-space: normal;
+  text-align: left;
+}
+
+@media (max-width: 680px) {
+  .diagram-legend .focus-toggle {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+@media print {
+  .diagram-legend .focus-toggle {
+    display: none;
+  }
+}

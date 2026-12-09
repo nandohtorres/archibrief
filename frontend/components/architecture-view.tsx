@@ -14,26 +14,35 @@ import {
   NODE_HEIGHT,
   NODE_WIDTH,
   laneLabels,
+  layoutFocusedArchitecture,
+  reviewArchitectureFocus,
   reviewArchitectureLayout,
   type ArchitectureGraph,
   type ArchitectureLayout,
+  type ArchitectureNode,
+  type FocusedArchitecture,
+  type FocusPlacedBox,
   type PlacedNode,
   type UnplacedFindingScope,
 } from "@/lib/architecture";
-import { compareAssessments } from "@/lib/assessment";
+import { assessmentFor, compareAssessments } from "@/lib/assessment";
 import type { ReportFinding } from "@/lib/contracts";
 import type { FindingPlacement, selectReview } from "@/lib/review-selection";
 import { formatFindingId } from "@/lib/workflow";
 import { AssessmentTag } from "./assessment-tag";
 
 type NodeMark = "attached" | "context" | "other";
+// A box or zone that holds a highlighted resource folded into it.
+type DrawnMark = NodeMark | "contains-attached";
+// Overview colours: critical or high risk, any other finding, or none shown.
+export type NodeRisk = "high" | "review" | "none";
 
-function copiesLabel(copies: PlacedNode["copies"]): string | null {
+function copiesLabel(copies: ArchitectureNode["copies"]): string | null {
   if (copies === undefined) return null;
   return typeof copies === "number" ? `×${copies}` : "× several";
 }
 
-function resourceLabel(node: PlacedNode): string {
+function resourceLabel(node: ArchitectureNode): string {
   return `${node.label} ${node.name}${node.module ? ` in ${node.module}` : ""}`;
 }
 
@@ -55,24 +64,93 @@ function NodeText({ node }: { node: PlacedNode }) {
   );
 }
 
+// Groups a box's folded attachments for its subtitle: "2 security groups ·
+// key pair", with the findings they hold when the list shows any.
+function foldedGroups(folded: readonly ArchitectureNode[], visible?: ReadonlySet<string>) {
+  const groups = new Map<string, ArchitectureNode[]>();
+  for (const node of folded) groups.set(node.label, [...(groups.get(node.label) ?? []), node]);
+  return [...groups].map(([label, nodes]) => {
+    const findings = new Set(
+      nodes.flatMap((node) => node.findings).filter((id) => !visible || visible.has(id)),
+    );
+    return {
+      text: nodes.length === 1 ? label : `${nodes.length} ${label}s`,
+      names: nodes.map((node) => node.name),
+      label,
+      findings: findings.size,
+    };
+  });
+}
+
+function foldedSubtitle(folded: readonly ArchitectureNode[]) {
+  return foldedGroups(folded)
+    .map(({ text }) => text)
+    .join(" · ");
+}
+
+function foldedName(folded: readonly ArchitectureNode[], visible?: ReadonlySet<string>) {
+  return foldedGroups(folded, visible)
+    .map(
+      ({ label, names, findings }) =>
+        `${names.length === 1 ? label : `${label}s`} ${names.join(" and ")}${
+          findings ? ` (${findingCount(findings)})` : ""
+        }`,
+    )
+    .join(", ");
+}
+
+function FocusNodeText({ box }: { box: FocusPlacedBox }) {
+  const copies = copiesLabel(box.node.copies);
+  // The subtitle names the attachments; their findings are in the box's name
+  // and the panel, so the line stays short enough to read.
+  const subtitle = box.folded.length ? foldedSubtitle(box.folded) : (box.node.module ?? null);
+  return (
+    <>
+      <span className="architecture-node-type">
+        {box.node.label}
+        {copies && <em>{copies}</em>}
+      </span>
+      <strong>{box.node.name}</strong>
+      {subtitle && (
+        <span className="focus-node-subtitle" data-folded={box.folded.length ? "" : undefined}>
+          {subtitle}
+        </span>
+      )}
+    </>
+  );
+}
+
 interface DrawingProps {
   layout: ArchitectureLayout;
+  // When given, the focused map is drawn first and "Show all" draws the lanes.
+  focus?: FocusedArchitecture | null;
   label?: string;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
   counts?: ReadonlyMap<string, number>;
+  risks?: ReadonlyMap<string, NodeRisk>;
+  // Findings the list shows, for the counts on zones and subtitles.
+  visible?: ReadonlySet<string>;
   marks?: ReadonlyMap<string, NodeMark>;
   preview?: boolean;
 }
 
-// Keep both report views on the same geometry, including the original
-// reference paths. A finding changes only the emphasis on resource boxes.
+interface Room {
+  width: number;
+  vertical: boolean;
+}
+
+// Keep both report views on the same geometry for a given card size. A finding
+// changes only the emphasis on resource boxes.
 const ArchitectureDrawing = memo(function ArchitectureDrawing({
   layout,
+  focus = null,
   label,
   selectedId,
   onSelect,
   counts,
+  risks,
+  visible,
   marks,
   preview = false,
 }: DrawingProps) {
@@ -80,11 +158,28 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
   const canvasRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState<"horizontal" | "vertical" | "both" | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [room, setRoom] = useState<Room | null>(null);
+  const focused = focus !== null && !showAll;
+  const drawn = useMemo(
+    () =>
+      focused
+        ? layoutFocusedArchitecture(focus, room?.width ?? 960, room?.vertical ?? false)
+        : null,
+    [focused, focus, room],
+  );
+  const boardWidth = drawn ? drawn.width : layout.width;
+  const boardHeight = drawn ? drawn.height : layout.height;
+
   const frameResources = useCallback((nodeId?: string) => {
     const canvas = canvasRef.current;
     const board = boardRef.current;
     if (!canvas || !board || !canvas.clientWidth) return;
-    const attached = [...board.querySelectorAll<HTMLElement>('[data-map-mark="attached"]')];
+    const attached = [
+      ...board.querySelectorAll<HTMLElement>(
+        '[data-map-mark="attached"], [data-map-mark="contains-attached"]',
+      ),
+    ];
     const targets = nodeId ? attached.filter((node) => node.dataset.nodeId === nodeId) : attached;
     const [first] = targets;
     if (!first) return;
@@ -121,11 +216,19 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
     if (!canvas || !board) return;
     function update() {
       if (!canvas?.clientWidth || !board) return;
-      // Desktop: shrink the drawing to fit its card instead of spilling out
-      // or scrolling sideways (step 8). Phones keep a contained scroll.
+      const phone = window.matchMedia("(max-width: 680px)").matches;
+      if (focused) {
+        setRoom((current) =>
+          current?.width === canvas.clientWidth && current.vertical === phone
+            ? current
+            : { width: canvas.clientWidth, vertical: phone },
+        );
+      }
+      // Desktop: shrink a drawing that is still wider than its card instead
+      // of spilling out or scrolling sideways. Phones keep a contained scroll.
       const fit =
-        window.matchMedia("(min-width: 681px)").matches && layout.width > canvas.clientWidth
-          ? Math.max(canvas.clientWidth / layout.width, 0.5)
+        !phone && boardWidth > canvas.clientWidth
+          ? Math.max(canvas.clientWidth / boardWidth, 0.5)
           : 1;
       board.style.zoom = fit < 1 ? String(fit) : "";
       const horizontal = canvas.scrollWidth > canvas.clientWidth;
@@ -139,16 +242,37 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
     observer.observe(canvas);
     observer.observe(board);
     return () => observer.disconnect();
-  }, [layout, marks, frameResources]);
+  }, [boardWidth, focused, marks, frameResources]);
 
+  const markOf = (id: string): DrawnMark => marks?.get(id) ?? "other";
+  const boxMark = (box: FocusPlacedBox): DrawnMark => {
+    const own = markOf(box.node.id);
+    if (own !== "other") return own;
+    if (box.folded.some((node) => marks?.get(node.id) === "attached")) return "contains-attached";
+    if (box.folded.some((node) => marks?.get(node.id) === "context")) return "context";
+    return "other";
+  };
+  const nodes: (ArchitectureNode & { x: number; y: number; width: number; height: number })[] =
+    drawn
+      ? drawn.boxes.map((box) => ({
+          ...box.node,
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+        }))
+      : layout.nodes.map((node) => ({ ...node, width: NODE_WIDTH, height: NODE_HEIGHT }));
+  const boxes = new Map(drawn?.boxes.map((box) => [box.node.id, box]));
+  const edges = drawn ? drawn.edges : layout.edges;
   const framedResources = overflow
-    ? layout.nodes.filter((node) => marks?.get(node.id) === "attached")
+    ? nodes.filter((node) => marks?.get(node.id) === "attached")
     : [];
   return (
     <div
       className="architecture-shell"
       data-review-map={preview ? undefined : ""}
-      style={{ "--review-map-board-width": `${layout.width}px` } as CSSProperties}
+      data-focus-map={focused ? (drawn?.vertical ? "vertical" : "horizontal") : undefined}
+      style={{ "--review-map-board-width": `${boardWidth}px` } as CSSProperties}
     >
       {overflow ? (
         <p className="architecture-scroll-hint">
@@ -188,24 +312,58 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
         <div
           ref={boardRef}
           className="architecture-board"
-          style={{ width: layout.width, height: layout.height }}
+          style={{ width: boardWidth, height: boardHeight }}
           data-selecting={preview && selectedId ? "true" : undefined}
           data-finding-map={marks ? "" : undefined}
           aria-hidden={marks ? true : undefined}
         >
-          {layout.lanes.map(({ lane, x }) => (
-            <span
-              key={lane}
-              className="architecture-lane-label"
-              style={{ left: x, width: NODE_WIDTH }}
-            >
-              {laneLabels[lane]}
-            </span>
-          ))}
+          {!drawn &&
+            layout.lanes.map(({ lane, x }) => (
+              <span
+                key={lane}
+                className="architecture-lane-label"
+                style={{ left: x, width: NODE_WIDTH }}
+              >
+                {laneLabels[lane]}
+              </span>
+            ))}
+          {drawn?.zones.map((zone) => {
+            const findings = zone.findings.filter((id) => !visible || visible.has(id)).length;
+            const holds = zone.members.some((node) => marks?.get(node.id) === "attached");
+            const zoneRisks = zone.members.map((node) => risks?.get(node.id));
+            const zoneRisk = zoneRisks.includes("high")
+              ? "high"
+              : zoneRisks.includes("review")
+                ? "review"
+                : "none";
+            return (
+              <div
+                key={zone.id}
+                className="focus-zone"
+                data-zone-id={zone.id}
+                data-map-mark={holds ? "contains-attached" : undefined}
+                data-risk={risks ? zoneRisk : undefined}
+                title={`Drawn as this zone: ${zone.members.map(resourceLabel).join(", ")}`}
+                style={{ left: zone.x, top: zone.y, width: zone.width, height: zone.height }}
+              >
+                <span className="focus-zone-label">{zone.label}</span>
+                {!marks && findings > 0 && (
+                  <span className="focus-zone-count">
+                    {findings}
+                    <span className="sr-only">
+                      {" "}
+                      {findings === 1 ? "finding" : "findings"} on the network resources in this
+                      zone
+                    </span>
+                  </span>
+                )}
+              </div>
+            );
+          })}
           <svg
             className="architecture-edges"
-            width={layout.width}
-            height={layout.height}
+            width={boardWidth}
+            height={boardHeight}
             aria-hidden="true"
           >
             <defs>
@@ -221,7 +379,7 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
                 <path d="M 0 0 L 10 5 L 0 10 z" className="arrow-head" />
               </marker>
             </defs>
-            {layout.edges.map((edge) => (
+            {edges.map((edge) => (
               <path
                 key={`${edge.from}->${edge.to}`}
                 className={
@@ -229,24 +387,37 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
                     ? "architecture-edge active"
                     : "architecture-edge"
                 }
+                data-from={edge.from}
+                data-to={edge.to}
                 d={edge.path}
                 markerEnd={`url(#${marker})`}
               />
             ))}
           </svg>
-          {layout.nodes.map((node) => {
+          {nodes.map((node) => {
             const count = counts?.get(node.id) ?? 0;
+            const box = boxes.get(node.id);
+            const mark = box ? boxMark(box) : markOf(node.id);
+            const folded = box?.folded.length ? foldedName(box.folded, visible) : "";
             const common = {
-              className: "architecture-node",
+              className: box ? "architecture-node focus-node" : "architecture-node",
               "data-lane": node.lane,
               "data-node-id": node.id,
-              title: node.module ? `${node.module}/${node.name}` : node.name,
-              style: { left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT },
+              "data-risk": risks ? (risks.get(node.id) ?? "none") : undefined,
+              "data-holds-selected":
+                box && selectedId && box.folded.some(({ id }) => id === selectedId)
+                  ? ""
+                  : undefined,
+              title: [node.module ? `${node.module}/${node.name}` : node.name, folded]
+                .filter(Boolean)
+                .join(" · uses "),
+              style: { left: node.x, top: node.y, width: node.width, height: node.height },
             };
+            const text = box ? <FocusNodeText box={box} /> : <NodeText node={node} />;
             if (!onSelect) {
               return (
-                <div key={node.id} {...common} data-map-mark={marks?.get(node.id) ?? "other"}>
-                  <NodeText node={node} />
+                <div key={node.id} {...common} data-map-mark={mark}>
+                  {text}
                 </div>
               );
             }
@@ -268,18 +439,24 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
                     : undefined
                 }
                 aria-pressed={selectedId === node.id}
-                aria-label={`${resourceLabel(node)}, ${findingCount(preview ? node.findings.length : count)}`}
+                aria-label={`${resourceLabel(node)}, ${findingCount(preview ? node.findings.length : count)}${
+                  folded ? `; uses ${folded}` : ""
+                }`}
                 onClick={() => onSelect(node.id)}
               >
-                <NodeText node={node} />
+                {text}
                 {preview && node.findings.length > 0 && (
                   <span className="architecture-badge severity-unknown" aria-hidden="true">
                     {node.findings.length}
                   </span>
                 )}
                 {!preview && (
-                  <span className="architecture-node-count" data-has-findings={count > 0}>
-                    {findingCount(count)}
+                  <span
+                    className="architecture-node-count"
+                    data-has-findings={count > 0}
+                    aria-hidden={box ? true : undefined}
+                  >
+                    {box ? count || "" : findingCount(count)}
                   </span>
                 )}
               </button>
@@ -288,16 +465,72 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
         </div>
       </div>
       <div className="diagram-legend" aria-label="Diagram legend">
+        {risks && !marks && drawn && (
+          <>
+            <span>
+              <b className="legend-dot" data-risk="high" aria-hidden="true" />
+              High risk
+            </span>
+            <span>
+              <b className="legend-dot" data-risk="review" aria-hidden="true" />
+              Needs review
+            </span>
+            <span>
+              <b className="legend-dot" data-risk="none" aria-hidden="true" />
+              No findings shown
+            </span>
+          </>
+        )}
         {marks && (
           <span>Solid outline: finding location · Dashed outline: directly linked resource</span>
         )}
-        <span>Arrow: one resource references the other in the code</span>
+        {drawn && drawn.zones.length > 0 && <span>Dashed box: VPC network zone</span>}
+        <span>Arrow: a reference in the code</span>
+        {focus && (
+          <button
+            className="button secondary focus-toggle"
+            type="button"
+            aria-pressed={showAll}
+            onClick={() => setShowAll((current) => !current)}
+          >
+            {showAll ? "Show the focused map" : `Show all ${focus.total} resources`}
+          </button>
+        )}
       </div>
+      {focused && focus && (
+        <p className="focus-note">
+          Focused map: {focus.boxes.length} of {focus.total} resources drawn as boxes. Network
+          plumbing is drawn as a zone and security groups or key pairs are listed on the resource
+          that uses them.
+          {focus.total > focus.shown &&
+            ` ${focus.total - focus.shown} without findings or a direct link to one ${
+              focus.total - focus.shown === 1 ? "is" : "are"
+            } left out.`}
+        </p>
+      )}
     </div>
   );
 });
 
-function NodeDetails({ node, layout }: { node: PlacedNode; layout: ArchitectureLayout }) {
+function NodeDetails({
+  node,
+  layout,
+  focus,
+  onSelect,
+}: {
+  node: PlacedNode;
+  layout: ArchitectureLayout;
+  focus?: FocusedArchitecture | null;
+  onSelect?: (id: string) => void;
+}) {
+  const shownAs = focus?.representation.get(node.id);
+  const folded = focus?.boxes.find((box) => box.node.id === node.id)?.folded ?? [];
+  const hosts =
+    shownAs?.kind === "folded"
+      ? layout.nodes.filter((item) => shownAs.hostIds.includes(item.id))
+      : [];
+  const zone =
+    shownAs?.kind === "zone" ? focus?.zones.find((item) => item.id === shownAs.zoneId) : undefined;
   const neighbors = new Set(
     layout.edges.flatMap(({ from, to }) =>
       from === node.id ? [to] : to === node.id ? [from] : [],
@@ -321,6 +554,32 @@ function NodeDetails({ node, layout }: { node: PlacedNode; layout: ArchitectureL
             .map(resourceLabel)
             .join(", ")}
         </p>
+      )}
+      {hosts.length > 0 && (
+        <p className="architecture-meta">
+          On the focused map: listed on {hosts.map(resourceLabel).join(", ")}.
+        </p>
+      )}
+      {zone && (
+        <p className="architecture-meta">On the focused map: part of the zone {zone.label}.</p>
+      )}
+      {folded.length > 0 && onSelect && (
+        <div className="architecture-folded">
+          <p className="architecture-meta">Listed on this box in the focused map:</p>
+          <ul>
+            {folded.map((item) => (
+              <li key={item.id}>
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => onSelect(item.id)}
+                >
+                  {resourceLabel(item)}, {findingCount(item.findings.length)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   );
@@ -383,6 +642,25 @@ export function ArchitectureView({
   );
   const selected = layout.nodes.find((node) => node.id === selectedId);
   const outside = graph.account_findings.filter((id) => byId.has(id));
+  const focus = reviewArchitectureFocus(graph);
+  const visible = useMemo(() => new Set(byId.keys()), [byId]);
+  const risks = useMemo(() => {
+    const map = new Map<string, NodeRisk>();
+    for (const node of layout.nodes) {
+      const shown = node.findings.flatMap((id) => byId.get(id) ?? []);
+      if (shown.length === 0) continue;
+      map.set(
+        node.id,
+        shown.some((finding) => {
+          const { severity } = assessmentFor(finding);
+          return severity === "critical" || severity === "high";
+        })
+          ? "high"
+          : "review",
+      );
+    }
+    return map;
+  }, [layout, byId]);
   return (
     <section
       className="report-section"
@@ -408,15 +686,18 @@ export function ArchitectureView({
       </p>
       <ArchitectureDrawing
         layout={layout}
+        focus={focus}
         label="Architecture overview diagram"
         selectedId={selectedId}
         onSelect={onSelect}
         counts={map.visibleFindingCountByNode}
+        risks={risks}
+        visible={visible}
       />
       <div className="architecture-panel">
         {selected ? (
           <>
-            <NodeDetails node={selected} layout={layout} />
+            <NodeDetails node={selected} layout={layout} focus={focus} onSelect={onSelect} />
             {selected.findings.some((id) => byId.has(id)) ? (
               <FindingButtons ids={selected.findings} byId={byId} onOpenFinding={onOpenFinding} />
             ) : (
@@ -488,6 +769,20 @@ export function FindingArchitecture({
     return map;
   }, [placement]);
   const attached = layout?.nodes.filter((node) => marks?.get(node.id) === "attached") ?? [];
+  const focus = layout ? reviewArchitectureFocus(layout) : null;
+  // Say where a highlighted resource went when the focused map folds it.
+  const foldedNotes = attached.flatMap((node) => {
+    const shownAs = focus?.representation.get(node.id);
+    if (shownAs?.kind === "folded") {
+      const hosts = layout!.nodes.filter((item) => shownAs.hostIds.includes(item.id));
+      return [`${resourceLabel(node)} is listed on ${hosts.map(resourceLabel).join(" and ")}`];
+    }
+    if (shownAs?.kind === "zone") {
+      const zone = focus!.zones.find((item) => item.id === shownAs.zoneId)!;
+      return [`${resourceLabel(node)} is part of the zone ${zone.label}`];
+    }
+    return [];
+  });
 
   return (
     <section className="finding-architecture" aria-labelledby={`${id}-heading`}>
@@ -497,6 +792,9 @@ export function FindingArchitecture({
           <p className="architecture-placement">
             <strong>Highlighted resources:</strong> {attached.map(resourceLabel).join("; ")}
           </p>
+          {draw && foldedNotes.length > 0 && (
+            <p className="architecture-meta">On the focused map: {foldedNotes.join("; ")}.</p>
+          )}
           {draw && (
             <>
               <button
@@ -511,6 +809,7 @@ export function FindingArchitecture({
               <div className="finding-map-content" id={`${id}-drawing`} data-expanded={expanded}>
                 <ArchitectureDrawing
                   layout={layout}
+                  focus={focus}
                   label="Finding location diagram"
                   marks={marks}
                 />
