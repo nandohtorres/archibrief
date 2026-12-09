@@ -92,7 +92,7 @@ test("opening findings changes only the card map and only attached boxes light u
 for (const width of [1440, 390]) {
   for (const theme of ["light", "dark"] as const) {
     test(`both maps stay inside the page at ${width}px in ${theme}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await page.addInitScript((chosen) => localStorage.setItem("archibrief-theme", chosen), theme);
       await page.goto(bank);
@@ -134,8 +134,19 @@ for (const width of [1440, 390]) {
         .toBe(true);
 
       const overview = page.locator("#architecture-impact");
-      await expect(overview.getByText("Scroll sideways to see all lanes")).toBeVisible();
       const viewport = overview.locator(".architecture-canvas");
+      const scrollCue = overview.getByText("Scroll sideways to see all lanes");
+      if (width === 1440) {
+        await expect(scrollCue).toHaveCount(0);
+        for (const canvas of [viewport, drawing]) {
+          expect(await canvas.evaluate((element) => element.scrollWidth)).toBe(
+            await canvas.evaluate((element) => element.clientWidth),
+          );
+        }
+        expect((await viewport.boundingBox())!.width).toBeGreaterThan(1040);
+      } else {
+        await expect(scrollCue).toBeVisible();
+      }
       const visibleRightmostBox = await viewport.evaluate((canvas) => {
         canvas.scrollLeft = canvas.scrollWidth;
         const viewport = canvas.getBoundingClientRect();
@@ -173,6 +184,28 @@ for (const width of [1440, 390]) {
     });
   }
 }
+
+test("the Medicare overview and an attached finding fit at desktop width", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(medicare);
+  await page.locator(".finding-list > li > button").filter({ hasText: "Both KMS keys" }).click();
+  const maps = page.locator(
+    "#architecture-impact .architecture-canvas, #finding-detail .architecture-canvas",
+  );
+  await expect(maps).toHaveCount(2);
+  for (const map of await maps.all()) {
+    const { scrollWidth, clientWidth, fontSize } = await map.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      fontSize: parseFloat(
+        getComputedStyle(element.querySelector(".architecture-node-type")!).fontSize,
+      ),
+    }));
+    expect(scrollWidth).toBe(clientWidth);
+    expect(fontSize).toBeGreaterThanOrEqual(12);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+});
 
 test("measure FEC finding opening through the next painted card map", async ({
   page,

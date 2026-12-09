@@ -117,6 +117,7 @@
   --redesign-space-5: 40px;
   --redesign-space-8: 64px;
   --redesign-width-content: 1040px;
+  --redesign-width-map: 1400px;
   --redesign-width-reading: 640px;
   --redesign-leading-body: 1.6;
   --redesign-leading-heading: 1.2;
@@ -4631,6 +4632,41 @@ textarea::placeholder {
 @media (prefers-reduced-motion: reduce) {
   [data-review-map] .architecture-node {
     transition: none;
+  }
+}
+
+@media screen and (min-width: 1100px) {
+  .review-page :is(.overview-slot, .findings-content, .brief-row) {
+    overflow: visible;
+  }
+
+  .review-page [data-review-map] {
+    /* Allow room for the frame and a vertical scrollbar in a finding map. */
+    --review-map-frame-width: max(
+      100%,
+      min(var(--review-map-board-width) + 20px, var(--redesign-width-map), 100vw - 32px)
+    );
+    width: var(--review-map-frame-width);
+    margin-inline: calc((100% - var(--review-map-frame-width)) / 2);
+  }
+
+  .review-page .inline-finding-detail:not([data-resized]) [data-review-map] {
+    position: relative;
+    inset-inline-start: 6px; /* Half of the reserved resize-handle width. */
+  }
+
+  .review-page .inline-finding-detail[data-resized] [data-review-map] {
+    width: auto;
+    margin-inline: 0;
+  }
+
+  [data-review-map] :is(
+    .architecture-lane-label,
+    .architecture-node-type,
+    .architecture-node-module,
+    .architecture-node .architecture-node-count
+  ) {
+    font-size: 0.75rem;
   }
 }
 

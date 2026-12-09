@@ -803,6 +803,9 @@ export function ReportWorkspace({
                             {isOpen && (
                               <div
                                 className="inline-finding-detail"
+                                data-resized={
+                                  detailPaneWidth < DEFAULT_DETAIL_PANE_WIDTH ? "" : undefined
+                                }
                                 style={
                                   {
                                     "--inline-finding-width": `${detailPaneWidth}%`,

@@ -1,6 +1,15 @@
 "use client";
 
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   NODE_HEIGHT,
   NODE_WIDTH,
@@ -129,7 +138,13 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
     ? layout.nodes.filter((node) => marks?.get(node.id) === "attached")
     : [];
   return (
-    <div className="architecture-shell" data-review-map={preview ? undefined : ""}>
+    <div
+      className="architecture-shell"
+      data-review-map={preview ? undefined : ""}
+      style={
+        preview ? undefined : ({ "--review-map-board-width": `${layout.width}px` } as CSSProperties)
+      }
+    >
       {preview ? (
         <p className="diagram-swipe-hint" aria-hidden="true">
           Swipe sideways to see the whole diagram →
