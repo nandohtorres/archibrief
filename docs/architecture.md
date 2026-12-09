@@ -163,6 +163,12 @@ flowchart LR
    counts of attempted, accepted and rejected findings travel with the report
    as its analysis quality (`backend/shared/analysis_quality.py`), so a
    `complete` lifecycle is never read as complete analysis coverage.
+   Rejected claims are not deleted: they go to **Disproved** (with the
+   contradicting fact or passage) or **Unable to verify** (with the reason)
+   ([unverified findings](unverified-findings.md)). Before any paid call the
+   worker also counts tokens and checks the cost envelope; a submission with
+   more than 50 resource declarations is refused (ADR-0061). An optional
+   verifier pass (ADR-0063) is built and switched off.
 9. **Audit → Finalize** — assembles the evidence ledger, persists it to
    S3, and updates the review's DynamoDB pointer item.
 10. **Read results** — `GET /reviews/{reviewId}` returns the assembled
@@ -198,12 +204,31 @@ something merely not shown in the submitted files.
   reports and saved demo sidecars still load. Legacy pricing/recipe modules remain
   in the source for compatibility; their presence does not mean prices are shown.
 
-See [current status](current-status.md) for the released brief, locally frozen
-accuracy candidates, P2/P3b prerequisites and the limits of their evaluation.
+See [current status](current-status.md) for what is live, the switched-off
+verifier and the limits of each evaluation.
 
 `GET /demo` invokes a Lambda serving a precomputed reference report, without
 starting a new review or model call. The three real demos load static frontend
 files instead. Neither path is evidence of a fresh model execution.
+
+### The review page
+
+The frontend is a Next.js static export; it renders the stored report and
+adds no analysis of its own. Since the 2026-12-09 redesign
+([ADR-0064](adr/0064-review-page-and-site-redesign.md)) the review page leads
+with the findings, then the claims that failed a check, the architecture
+overview, chat and the declared workload. A "Read as" switch above the
+findings changes between the Engineer and Stakeholder views of the same
+evidence.
+
+Each review has one architecture graph, built from the code without a model
+and capped at 60 resource boxes. The overview and each finding's card draw the
+same graph. A card's focused map highlights only the resources the finding is
+attached to ("Show all N resources" draws the rest), and a finding with no
+placement says it is not placed on the map; no route between resources is
+inferred. Counts come from the report's finding list, not from the graph.
+Selection and placement live in `frontend/lib/review-selection.ts` and
+`frontend/lib/architecture.ts`.
 
 ## Asking for missing context up front
 
