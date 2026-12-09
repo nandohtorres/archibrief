@@ -53,7 +53,41 @@ export interface ArchitectureGraph {
   nodes: ArchitectureNode[];
   edges: ArchitectureEdge[];
   account_findings: string[];
+  // Optional wire data. Older graphs omit it and the current backend has no
+  // whole-account label. Read individual entries through unplacedFindingScope.
+  unplaced_scopes?: unknown;
   truncated: boolean;
+}
+
+export type UnplacedFindingScope =
+  | "module"
+  | "resource-not-shown"
+  | "unresolved-or-design"
+  | "whole-account";
+
+export function unplacedFindingScope(
+  graph: ArchitectureGraph,
+  findingId: string,
+): UnplacedFindingScope | null {
+  const scopes = graph.unplaced_scopes;
+  if (
+    !scopes ||
+    typeof scopes !== "object" ||
+    Array.isArray(scopes) ||
+    !Object.prototype.hasOwnProperty.call(scopes, findingId)
+  ) {
+    return null;
+  }
+  const scope = (scopes as Record<string, unknown>)[findingId];
+  switch (scope) {
+    case "module":
+    case "resource-not-shown":
+    case "unresolved-or-design":
+    case "whole-account":
+      return scope;
+    default:
+      return null;
+  }
 }
 
 function isStringList(value: unknown): value is string[] {

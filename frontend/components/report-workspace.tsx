@@ -28,11 +28,13 @@ import { buildReportHtml, downloadFile } from "@/lib/chat";
 import { buildReportExport, reportSnapshotLabel, withEvidenceLabel } from "@/lib/report-review";
 import {
   filterAndSortFindings,
+  type FindingFilter,
+  type FindingSort,
+} from "@/lib/review-selection";
+import {
   formatFindingId,
   reportSourceLabels,
   reportTitle,
-  type FindingFilter,
-  type FindingSort,
   type ReportSource,
 } from "@/lib/workflow";
 import { ArchitectureView } from "./architecture-view";
