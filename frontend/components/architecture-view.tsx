@@ -247,9 +247,11 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
   const markOf = (id: string): DrawnMark => marks?.get(id) ?? "other";
   const boxMark = (box: FocusPlacedBox): DrawnMark => {
     const own = markOf(box.node.id);
-    if (own !== "other") return own;
+    if (own === "attached") return own;
     if (box.folded.some((node) => marks?.get(node.id) === "attached")) return "contains-attached";
-    if (box.folded.some((node) => marks?.get(node.id) === "context")) return "context";
+    if (own === "context" || box.folded.some((node) => marks?.get(node.id) === "context")) {
+      return "context";
+    }
     return "other";
   };
   const nodes: (ArchitectureNode & { x: number; y: number; width: number; height: number })[] =
@@ -341,7 +343,13 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
                 key={zone.id}
                 className="focus-zone"
                 data-zone-id={zone.id}
-                data-map-mark={holds ? "contains-attached" : undefined}
+                data-map-mark={
+                  holds
+                    ? "contains-attached"
+                    : zone.members.some((node) => marks?.get(node.id) === "context")
+                      ? "context"
+                      : undefined
+                }
                 data-risk={risks ? zoneRisk : undefined}
                 title={`Drawn as this zone: ${zone.members.map(resourceLabel).join(", ")}`}
                 style={{ left: zone.x, top: zone.y, width: zone.width, height: zone.height }}

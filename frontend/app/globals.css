@@ -34,9 +34,9 @@
   --space-1: 0.5rem;
   --space-2: 1rem;
   --space-3: 1.5rem;
-  --space-4: 2rem;
+  --space-4: 1.5rem; /* step 8: 32px was off the 8 · 16 · 24 · 40 · 64 scale */
   --space-5: 2.5rem;
-  --space-6: 3rem;
+  --space-6: 2.5rem; /* step 8: 48px was off the scale */
   --space-8: 4rem;
   --radius-s: 4px;
   --radius-m: 8px;
@@ -151,7 +151,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 400 1rem/1.55 var(--font-body);
+  font: 400 var(--redesign-type-base)/1.55 var(--font-body);
 }
 
 button,
@@ -272,7 +272,7 @@ h4 {
 }
 
 .brand-name {
-  font: 700 1.05rem/1 var(--font-mono);
+  font: 700 var(--redesign-type-base)/1 var(--font-mono);
   letter-spacing: -0.01em;
 }
 
@@ -284,7 +284,7 @@ h4 {
 
 .brand-tagline {
   color: var(--text-faint);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 400;
   line-height: 1.2;
 }
@@ -306,7 +306,7 @@ h4 {
 
 .site-nav a {
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 500;
   text-decoration: none;
 }
@@ -345,7 +345,7 @@ h4 {
   border-radius: 999px;
   background: var(--unknown-bg);
   color: var(--unknown);
-  font: 600 0.73rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.4 var(--font-mono);
 }
 
 .mode-badge.live {
@@ -372,7 +372,7 @@ h4 {
 .fixture-controls > summary {
   padding: 0.6rem var(--space-2);
   color: var(--text-muted);
-  font: 600 0.78rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-sm)/1.4 var(--font-mono);
 }
 
 .fixture-controls[open] > summary {
@@ -395,7 +395,7 @@ h4 {
   background: var(--surface);
   color: var(--text-muted);
   padding: 0.45rem 0.8rem;
-  font-size: 0.8rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 600;
 }
 
@@ -411,7 +411,7 @@ h4 {
   margin: 0;
   padding: 0 var(--space-2) var(--space-2);
   color: var(--text-faint);
-  font-size: 0.76rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .button {
@@ -442,7 +442,7 @@ h4 {
 .button.small {
   min-height: 38px;
   padding: 0.4rem 0.75rem;
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .button:disabled {
@@ -489,7 +489,7 @@ h4 {
   display: block;
   margin-bottom: var(--space-1);
   color: var(--accent);
-  font: 700 0.72rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   letter-spacing: 0.075em;
   text-transform: uppercase;
 }
@@ -504,7 +504,7 @@ h4 {
   max-width: 66ch;
   margin-bottom: var(--space-4);
   color: var(--text-muted);
-  font-size: 1.05rem;
+  font-size: var(--redesign-type-base);
 }
 
 .state-detail {
@@ -516,7 +516,7 @@ h4 {
   border-radius: var(--radius-s);
   background: var(--unknown-bg);
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .state-detail strong {
@@ -527,14 +527,14 @@ h4 {
 .boundary-callout {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: var(--redesign-space-2);
   margin-bottom: var(--space-2);
-  padding: 0.9rem 1.1rem;
+  padding: var(--redesign-space-2);
   border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
   border-radius: var(--radius-m);
   background: var(--warning-bg);
   color: var(--warning);
-  font-size: 0.95rem;
+  font-size: var(--redesign-type-base);
   line-height: 1.5;
 }
 
@@ -570,13 +570,13 @@ h4 {
   display: grid;
   gap: 0.3rem;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 700;
 }
 
 .submission-form label span {
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 400;
 }
 
@@ -604,9 +604,9 @@ h4 {
 .demo-strip {
   display: grid;
   color: var(--text);
-  gap: 0.75rem;
+  gap: var(--redesign-space-2);
   margin-bottom: var(--space-3);
-  padding: 1.1rem 1.25rem;
+  padding: var(--redesign-space-2);
   border: 1px solid var(--surface-3);
   border-radius: var(--radius-m);
   background: var(--bg);
@@ -615,7 +615,7 @@ h4 {
 .demo-strip-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 0.6rem;
+  gap: var(--redesign-space-1);
 }
 
 .demo-strip-button {
@@ -657,12 +657,12 @@ h4 {
 }
 
 .demo-strip-button strong {
-  font-size: 0.88rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .demo-strip-button small {
   color: var(--text-faint);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .demo-provenance {
@@ -673,7 +673,7 @@ h4 {
   border-left: 4px solid var(--accent);
   border-radius: var(--radius-s);
   background: var(--accent-tint);
-  font-size: 0.9rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .demo-provenance p {
@@ -708,7 +708,7 @@ h4 {
   margin-bottom: 0.5rem;
   padding: 0;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 700;
 }
 
@@ -728,7 +728,7 @@ h4 {
   padding: 0 1.1rem;
   border-radius: 6px;
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 600;
   cursor: pointer;
 }
@@ -778,7 +778,7 @@ h4 {
   border-radius: var(--radius-m);
   background: var(--bg);
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: var(--redesign-type-base);
   font-weight: 400;
   text-align: center;
   cursor: pointer;
@@ -807,7 +807,7 @@ h4 {
 
 .submission-form .dropzone .dropzone-title {
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: var(--redesign-type-base);
   overflow-wrap: anywhere;
 }
 
@@ -819,11 +819,11 @@ h4 {
 
 .submission-form .dropzone .dropzone-hint {
   color: var(--text-faint);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .submission-form .code-input {
-  font: 400 0.85rem/1.55 var(--font-mono);
+  font: 400 var(--redesign-type-sm)/1.55 var(--font-mono);
   tab-size: 2;
 }
 
@@ -834,7 +834,7 @@ h4 {
 .field-help,
 .field-error {
   margin-top: 0.35rem;
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .field-help {
@@ -896,7 +896,7 @@ h4 {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 400;
   color: var(--text);
 }
@@ -910,12 +910,12 @@ h4 {
 
 .field-number {
   color: var(--text-faint);
-  font: 600 0.8rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-sm)/1.4 var(--font-mono);
 }
 
 .field-heading h2 {
   margin-bottom: 0.2rem;
-  font-size: 1.05rem;
+  font-size: var(--redesign-type-base);
 }
 
 .policy-label,
@@ -935,7 +935,7 @@ h4 {
   padding: 0.15rem 0.55rem;
   background: var(--accent-tint);
   color: var(--accent);
-  font: 700 0.68rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
 }
 
 .policy-label.default {
@@ -966,7 +966,7 @@ h4 {
 
 .default-card > span {
   color: var(--warning);
-  font: 700 0.68rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   text-transform: uppercase;
 }
 
@@ -994,7 +994,7 @@ h4 {
 .reason-copy {
   margin: var(--space-2) 0 0 !important;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .preflight-summary {
@@ -1007,7 +1007,7 @@ h4 {
   border: 1px dashed var(--border);
   border-radius: var(--radius-m);
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .progress-meter {
@@ -1055,7 +1055,7 @@ h4 {
   border: 1px solid var(--border);
   border-radius: 50%;
   color: var(--text-faint);
-  font: 700 0.76rem/1 var(--font-mono);
+  font: 700 var(--redesign-type-sm)/1 var(--font-mono);
 }
 
 .progress-stages li.complete .stage-state {
@@ -1076,12 +1076,12 @@ h4 {
 
 .progress-stages li > div span {
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .stage-label {
   color: var(--text-faint);
-  font: 600 0.68rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.4 var(--font-mono);
   text-transform: uppercase;
 }
 
@@ -1100,7 +1100,7 @@ h4 {
 .progress-footer p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .state-card {
@@ -1121,7 +1121,7 @@ h4 {
   border-radius: 50%;
   background: var(--critical-bg);
   color: var(--critical);
-  font: 700 1.6rem/1 var(--font-mono);
+  font: 700 var(--redesign-type-2xl)/1 var(--font-mono);
 }
 
 .state-detail {
@@ -1151,15 +1151,15 @@ h4 {
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--text-muted);
-  font: 0.78rem/1.5 var(--font-mono);
+  font: var(--redesign-type-sm)/1.5 var(--font-mono);
 }
 
 .snapshot-bar {
-  padding: 0.7rem var(--space-3);
+  padding: var(--redesign-space-1) var(--space-3);
   border-block: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text-muted);
-  font: 0.74rem/1.5 var(--font-mono);
+  font: var(--redesign-type-xs)/1.5 var(--font-mono);
 }
 
 .report-metrics {
@@ -1179,14 +1179,14 @@ h4 {
   display: block;
   margin-bottom: 0.3rem;
   color: var(--text-faint);
-  font: 700 0.68rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .report-metrics strong {
   display: block;
-  font: 600 1.75rem/1.1 var(--font-mono);
+  font: 600 var(--redesign-type-2xl)/1.1 var(--font-mono);
   text-transform: capitalize;
 }
 
@@ -1197,7 +1197,7 @@ h4 {
 .report-metrics p {
   margin: 0.4rem 0 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .report-view-switch {
@@ -1225,7 +1225,7 @@ h4 {
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   background: var(--surface-3);
-  font: 600 0.65rem/1.5 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.5 var(--font-mono);
 }
 
 .report-view-switch button[aria-selected="true"] {
@@ -1251,7 +1251,7 @@ h4 {
   margin: 0;
   padding: var(--space-1) var(--space-3) 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--redesign-type-sm);
   text-align: center;
 }
 
@@ -1293,7 +1293,7 @@ h4 {
   display: block;
   margin-top: 0.4rem;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 400;
 }
 
@@ -1387,7 +1387,7 @@ h4 {
   display: block;
   margin-bottom: 0.45rem;
   overflow-wrap: anywhere;
-  font-size: 0.9rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .finding-list-main > span,
@@ -1402,12 +1402,12 @@ h4 {
 .finding-list-score {
   flex: none;
   color: var(--text-muted);
-  font: 600 0.75rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-sm)/1.4 var(--font-mono);
 }
 
 .priority-pill {
   padding: 0.18rem 0.55rem;
-  font: 700 0.7rem/1.4 var(--font-body);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-body);
   font-style: normal;
 }
 
@@ -1474,14 +1474,14 @@ h4 {
   padding: 0.12rem 0.48rem;
   border: 1px solid var(--border);
   color: var(--text-muted);
-  font: 600 0.68rem/1.4 var(--font-body);
+  font: 600 var(--redesign-type-xs)/1.4 var(--font-body);
   font-style: normal;
   text-transform: capitalize;
 }
 
 .type-tag {
   color: var(--text-faint);
-  font: 600 0.65rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.4 var(--font-mono);
   font-style: normal;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1495,17 +1495,17 @@ h4 {
 
 .finding-id {
   color: var(--accent);
-  font: 700 0.72rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
 }
 
 .finding-detail-heading h3 {
   margin: 0.35rem 0 var(--space-1);
-  font-size: 1.25rem;
+  font-size: var(--redesign-type-lg);
 }
 
 .confidence-tag {
   color: var(--text-muted);
-  font: 500 0.7rem/1.4 var(--font-mono);
+  font: 500 var(--redesign-type-xs)/1.4 var(--font-mono);
 }
 
 .detail-section {
@@ -1515,14 +1515,14 @@ h4 {
 .detail-section h4 {
   margin-bottom: var(--space-1);
   color: var(--text-faint);
-  font: 700 0.7rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .detail-section > p {
   margin-bottom: 0;
-  font-size: 0.93rem;
+  font-size: var(--redesign-type-base);
 }
 
 .confidence-section {
@@ -1541,7 +1541,7 @@ h4 {
   grid-template-columns: minmax(8rem, 1fr) minmax(5rem, 1.2fr) auto;
   align-items: center;
   gap: var(--space-1);
-  font-size: 0.76rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .confidence-track {
@@ -1560,7 +1560,7 @@ h4 {
 .confidence-section > p {
   margin-top: var(--space-1);
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .citation-card {
@@ -1581,7 +1581,7 @@ h4 {
 .citation-card dt,
 .snapshot-card dt {
   color: var(--text-faint);
-  font: 700 0.65rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -1590,7 +1590,7 @@ h4 {
 .snapshot-card dd {
   margin: 0.15rem 0 0;
   overflow-wrap: anywhere;
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .citation-card .citation-span {
@@ -1622,7 +1622,7 @@ h4 {
   padding: 0.2rem 0.55rem;
   background: var(--accent-tint);
   color: var(--accent);
-  font-size: 0.7rem;
+  font-size: var(--redesign-type-xs);
   font-weight: 700;
 }
 
@@ -1637,7 +1637,7 @@ h4 {
 .snapshot-card summary {
   padding: 0.6rem var(--space-2);
   color: var(--accent);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 700;
 }
 
@@ -1651,7 +1651,7 @@ h4 {
 .alternatives-card li span {
   display: block;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .snapshot-card dl {
@@ -1672,7 +1672,7 @@ h4 {
   padding: var(--space-1) var(--space-3);
   border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .empty-state {
@@ -1683,7 +1683,7 @@ h4 {
 .empty-state > span {
   display: block;
   color: var(--text-faint);
-  font-size: 2rem;
+  font-size: var(--redesign-type-3xl);
 }
 
 .empty-state h2 {
@@ -1712,7 +1712,7 @@ h4 {
 .guided-intro {
   margin-bottom: var(--space-3);
   color: var(--text-muted);
-  font: 400 1.1rem/1.6 var(--font-serif);
+  font: 400 var(--redesign-type-lg)/1.6 var(--font-serif);
 }
 
 .scope-note {
@@ -1726,7 +1726,7 @@ h4 {
 .scope-note p {
   margin: 0.25rem 0 0;
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .stakeholder-summary {
@@ -1757,26 +1757,26 @@ h4 {
 
 .baseline-strip span {
   color: var(--text-faint);
-  font: 600 0.65rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.4 var(--font-mono);
   text-transform: uppercase;
 }
 
 .baseline-strip strong {
   display: block;
   margin-top: 0.25rem;
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .baseline-strip p {
   margin: 0.2rem 0 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .guided-section-heading {
   padding-bottom: var(--space-1);
   border-bottom: 1px solid var(--border);
-  font: 600 1.35rem/1.3 var(--font-serif);
+  font: 600 var(--redesign-type-xl)/1.3 var(--font-serif);
 }
 
 .guided-section-note {
@@ -1815,7 +1815,7 @@ h4 {
 .guided-findings summary small {
   display: block;
   color: var(--text-faint);
-  font: 600 0.66rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.4 var(--font-mono);
   text-transform: uppercase;
 }
 
@@ -1826,7 +1826,7 @@ h4 {
 
 .guided-findings summary i {
   color: var(--text-faint);
-  font-size: 1.35rem;
+  font-size: var(--redesign-type-xl);
   transition: transform 150ms ease;
 }
 
@@ -1840,7 +1840,7 @@ h4 {
 
 .guided-finding-body h4 {
   margin: var(--space-2) 0 0.25rem;
-  font-size: 0.92rem;
+  font-size: var(--redesign-type-base);
 }
 
 .guided-finding-body p {
@@ -1851,13 +1851,13 @@ h4 {
 .brief-workload {
   margin: 0;
   color: var(--text-faint);
-  font: 600 0.75rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-sm)/1.4 var(--font-mono);
   text-transform: uppercase;
 }
 
 .scope-note details {
   margin-top: var(--space-1);
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .scope-note summary {
@@ -1874,7 +1874,7 @@ h4 {
 .brief-legend {
   margin: var(--space-2) 0;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .brief-findings summary {
@@ -1893,7 +1893,7 @@ h4 {
   align-items: center;
   gap: 0.4rem;
   min-width: 8.5rem;
-  font: 700 0.7rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   text-transform: uppercase;
 }
 
@@ -1961,7 +1961,7 @@ h4 {
   padding: 0.12rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font: 700 0.66rem/1.5 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.5 var(--font-mono);
   white-space: nowrap;
 }
 
@@ -1984,7 +1984,7 @@ h4 {
 .brief-row-body h5,
 .brief-row-body h6 {
   margin: var(--space-2) 0 0.25rem;
-  font-size: 0.92rem;
+  font-size: var(--redesign-type-base);
 }
 
 .brief-story-section {
@@ -2001,7 +2001,7 @@ h4 {
 .brief-source {
   margin-top: var(--space-1);
   color: var(--text-faint);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .brief-sections {
@@ -2013,7 +2013,7 @@ h4 {
 
 .brief-sections dt {
   color: var(--stakeholder);
-  font: 700 0.7rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   text-transform: uppercase;
 }
 
@@ -2033,12 +2033,12 @@ h4 {
 
 .brief-commitment p {
   margin: 0.3rem 0;
-  font-size: 0.88rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .brief-evidence-state {
   margin: var(--space-1) 0;
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .brief-principle {
@@ -2048,14 +2048,14 @@ h4 {
   border-radius: var(--radius-s);
   background: var(--surface-2);
   color: var(--text-faint);
-  font: 600 0.66rem/1.6 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.6 var(--font-mono);
   white-space: nowrap;
 }
 
 .brief-legend-inline,
 .brief-money-note {
   color: var(--text-faint);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .brief-money-note {
@@ -2078,7 +2078,7 @@ h4 {
 
 .scene-panel figcaption {
   color: var(--text-faint);
-  font: 700 0.66rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   text-transform: uppercase;
 }
 
@@ -2092,7 +2092,7 @@ h4 {
 .scene-panel p {
   margin: 0.25rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .scene-panel svg text {
@@ -2136,7 +2136,7 @@ h4 {
   grid-column: 1 / -1;
   margin: 0;
   color: var(--text-faint);
-  font-size: 0.75rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .brief-jobs {
@@ -2182,7 +2182,7 @@ h4 {
 
 .card-technical {
   color: var(--text-faint);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 @media (max-width: 680px) {
@@ -2240,7 +2240,7 @@ h4 {
   border-radius: var(--radius-m);
   background: var(--surface-2);
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .report-section {
@@ -2259,7 +2259,7 @@ h4 {
 
 .section-heading-row h2 {
   margin-bottom: 0.25rem;
-  font-size: 1.35rem;
+  font-size: var(--redesign-type-xl);
 }
 
 .section-heading-row p {
@@ -2274,7 +2274,7 @@ h4 {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text-muted);
-  font: 600 0.68rem/1.4 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.4 var(--font-mono);
 }
 
 .architecture-shell {
@@ -2301,7 +2301,7 @@ h4 {
   position: absolute;
   top: 16px;
   color: var(--text-muted);
-  font: 700 0.68rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2406,7 +2406,7 @@ h4 {
 
 .architecture-node-type {
   color: var(--text-muted);
-  font: 600 0.66rem/1.3 var(--font-mono);
+  font: 600 var(--redesign-type-xs)/1.3 var(--font-mono);
 }
 
 .architecture-node-type em {
@@ -2416,12 +2416,12 @@ h4 {
 }
 
 .architecture-node strong {
-  font: 700 0.76rem/1.25 var(--font-mono);
+  font: 700 var(--redesign-type-sm)/1.25 var(--font-mono);
 }
 
 .architecture-node-module {
   color: var(--text-faint);
-  font: 0.62rem/1.3 var(--font-mono);
+  font: var(--redesign-type-xs)/1.3 var(--font-mono);
 }
 
 .architecture-badge {
@@ -2431,7 +2431,7 @@ h4 {
   padding: 0 0.3rem;
   place-items: center;
   border-radius: 999px;
-  font: 700 0.7rem/1 var(--font-body);
+  font: 700 var(--redesign-type-xs)/1 var(--font-body);
   font-style: normal;
 }
 
@@ -2466,7 +2466,7 @@ h4 {
   padding: var(--space-2);
   border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .diagram-legend span {
@@ -2487,7 +2487,7 @@ h4 {
 .architecture-panel h3,
 .architecture-account h3 {
   margin: 0 0 0.35rem;
-  font-size: 1rem;
+  font-size: var(--redesign-type-base);
 }
 
 .architecture-panel h3 em {
@@ -2503,7 +2503,7 @@ h4 {
 .architecture-meta {
   margin: 0 0 0.35rem;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .architecture-finding-list {
@@ -2526,7 +2526,7 @@ h4 {
   background: var(--surface);
   color: var(--text);
   text-align: left;
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .architecture-finding-list button:hover {
@@ -2536,7 +2536,7 @@ h4 {
 
 .architecture-finding-open {
   color: var(--accent);
-  font-size: 0.72rem;
+  font-size: var(--redesign-type-xs);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -2555,7 +2555,7 @@ h4 {
   border-radius: var(--radius-s);
   background: var(--unknown-bg);
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .questions-section {
@@ -2587,7 +2587,7 @@ h4 {
 .grounding-note p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .grounding-note strong {
@@ -2636,7 +2636,7 @@ h4 {
   display: block;
   margin-bottom: 0.25rem;
   color: var(--text-faint);
-  font: 700 0.65rem/1.4 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1.4 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2663,7 +2663,7 @@ h4 {
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 0.76rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 0.18em;
@@ -2686,7 +2686,7 @@ h4 {
 .chat-disclaimer {
   margin: var(--space-1) 0 0;
   color: var(--text-faint);
-  font-size: 0.74rem;
+  font-size: var(--redesign-type-xs);
 }
 
 /* Report chat (ADR-0050): answers, citations, limits. */
@@ -2698,7 +2698,7 @@ h4 {
 .chip-note {
   margin-left: 0.4rem;
   color: var(--text-faint);
-  font: 700 0.62rem/1 var(--font-mono);
+  font: 700 var(--redesign-type-xs)/1 var(--font-mono);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -2725,7 +2725,7 @@ h4 {
   padding: 0.6rem;
   border-radius: var(--radius-s);
   background: var(--surface);
-  font: 0.76rem/1.5 var(--font-mono);
+  font: var(--redesign-type-sm)/1.5 var(--font-mono);
 }
 
 .chat-pending {
@@ -2753,7 +2753,7 @@ h4 {
   border-radius: 999px;
   background: var(--surface);
   color: var(--accent);
-  font-size: 0.72rem;
+  font-size: var(--redesign-type-xs);
   font-weight: 700;
   text-decoration: none;
   text-overflow: ellipsis;
@@ -2765,12 +2765,12 @@ h4 {
 }
 
 .citation-chip code {
-  font: 0.7rem var(--font-mono);
+  font: var(--redesign-type-xs) var(--font-mono);
 }
 
 .citation-source {
   max-width: 100%;
-  font-size: 0.74rem;
+  font-size: var(--redesign-type-xs);
 }
 
 .citation-source summary {
@@ -2794,7 +2794,7 @@ h4 {
   display: grid;
   gap: 0.25rem;
   margin-top: var(--space-1);
-  font-size: 0.8rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .chat-footer p {
@@ -2858,23 +2858,23 @@ h4 {
 }
 
 .footer-brand strong {
-  font: 700 0.95rem/1 var(--font-mono);
+  font: 700 var(--redesign-type-base)/1 var(--font-mono);
 }
 
 .footer-brand span {
   color: var(--text-faint);
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .site-footer-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.25rem 1.25rem;
+  gap: var(--redesign-space-1) var(--redesign-space-3);
   margin: 0;
   padding: 0;
   color: var(--text-muted);
-  font: 0.74rem/1.5 var(--font-mono);
+  font: var(--redesign-type-xs)/1.5 var(--font-mono);
   list-style: none;
 }
 
@@ -2892,14 +2892,14 @@ h4 {
 .site-footer-legal {
   max-width: 72ch;
   margin: 0;
-  font-size: 0.78rem;
+  font-size: var(--redesign-type-sm);
   line-height: 1.6;
 }
 
 .site-footer-copy {
   max-width: 80ch;
   margin: 0;
-  font: 0.72rem/1.6 var(--font-mono);
+  font: var(--redesign-type-xs)/1.6 var(--font-mono);
 }
 
 /* Home, submission and loading use the same width and type tokens as the review. */
@@ -3105,7 +3105,7 @@ h4 {
 
 .landing-map .architecture-node-type,
 .landing-map .architecture-lane-label {
-  font-size: 0.75rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .landing-map .architecture-canvas {
@@ -3114,12 +3114,10 @@ h4 {
 
 @media screen and (min-width: 1100px) {
   .landing-map .architecture-shell {
-    --landing-map-width: max(
-      100%,
-      min(var(--review-map-board-width) + 20px, var(--redesign-width-map), 100vw - 32px)
-    );
+    /* Step 8: the map stays inside the 1040px content width (scaled to fit). */
+    --landing-map-width: 100%;
     width: var(--landing-map-width);
-    margin-inline: calc((100% - var(--landing-map-width)) / 2);
+    margin-inline: 0;
   }
 }
 
@@ -3574,7 +3572,7 @@ h4 {
 
 .privacy-page h2 {
   margin: var(--space-4) 0 var(--space-1);
-  font-size: 1.05rem;
+  font-size: var(--redesign-type-base);
 }
 
 .privacy-page p {
@@ -3691,12 +3689,12 @@ h4 {
 
 .deeper-quality {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .finding-list-deeper {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--redesign-type-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3725,13 +3723,13 @@ h4 {
 
 .recent-reviews-heading h3 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--redesign-type-base);
 }
 
 .recent-reviews-heading p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .recent-reviews ul {
@@ -3749,13 +3747,13 @@ h4 {
   gap: var(--space-2);
   padding: 0.35rem 0;
   border-top: 1px solid var(--border);
-  font-size: 0.875rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .recent-reviews li .button {
   min-height: 0;
   padding: 0.25rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .recent-review-name {
@@ -3769,7 +3767,7 @@ h4 {
 
 .recent-review-name span {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--redesign-type-sm);
 }
 
 .read-only-note {
@@ -3789,7 +3787,7 @@ h4 {
 
 .progress-architecture h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--redesign-type-lg);
 }
 
 .progress-architecture > p {
@@ -3801,7 +3799,7 @@ h4 {
   margin-bottom: 0.5rem;
   padding: 0;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--redesign-type-sm);
   font-weight: 700;
 }
 
@@ -3854,7 +3852,7 @@ h4 {
   border: 1px solid currentColor;
   border-radius: var(--radius-s);
   color: var(--unknown);
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
 }
 
 input::placeholder,
@@ -3936,7 +3934,7 @@ textarea::placeholder {
 .chat-model-note {
   margin-top: var(--space-1);
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: var(--redesign-type-sm);
 }
 
 /* The download menu drops below the title card; let it escape the card's clip. */
@@ -4235,7 +4233,7 @@ textarea::placeholder {
   border-radius: var(--radius-s);
   background: var(--surface);
   color: var(--text-muted);
-  font: 600 0.7rem/1.2 var(--font-body);
+  font: 600 var(--redesign-type-xs)/1.2 var(--font-body);
 }
 
 .architecture-node .architecture-node-count[data-has-findings="true"] {
@@ -4331,7 +4329,7 @@ textarea::placeholder {
       .architecture-node-module,
       .architecture-node .architecture-node-count
     ) {
-    font-size: 0.75rem;
+    font-size: var(--redesign-type-sm);
   }
 }
 
@@ -4739,7 +4737,9 @@ textarea::placeholder {
 }
 
 @media print {
+  .site-header.review-dock,
   .reader-switch-row,
+  .reader-switch-row .report-view-switch,
   .icon-button.dock-top {
     display: none;
   }
@@ -4902,9 +4902,9 @@ textarea::placeholder {
   }
 
   .site-header .header-new-review {
-    min-height: 36px;
-    height: 36px;
-    min-width: 36px;
+    min-height: 44px;
+    height: 44px;
+    min-width: 44px;
     padding-inline: 10px;
     margin-right: 4px;
     border-radius: 999px;
@@ -4932,7 +4932,7 @@ textarea::placeholder {
 
 .focus-zone {
   position: absolute;
-  border: 1.5px dashed var(--border-strong);
+  border: 1.5px dashed var(--map-outline);
   border-radius: 12px;
   pointer-events: none;
 }
@@ -4976,6 +4976,10 @@ textarea::placeholder {
   max-width: none;
 }
 
+[data-finding-map] .focus-zone[data-map-mark="context"] {
+  border: 2px dashed var(--text-muted);
+}
+
 [data-finding-map] .focus-zone[data-map-mark="contains-attached"] {
   border: 2px solid var(--accent);
 }
@@ -4983,7 +4987,7 @@ textarea::placeholder {
 .architecture-node.focus-node {
   gap: 2px;
   padding: var(--redesign-space-1) var(--redesign-space-2);
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--map-outline);
   border-radius: var(--radius-m);
 }
 
@@ -5004,9 +5008,7 @@ textarea::placeholder {
 }
 
 .focus-node .architecture-node-type {
-  font: 600 var(--redesign-type-xs) / 1.3 var(--font-mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: var(--redesign-type-sm) / 1.3 var(--font-mono);
 }
 
 .architecture-node.focus-node > strong {
@@ -5056,7 +5058,7 @@ textarea::placeholder {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border: 2px solid var(--border-strong);
+  border: 2px solid var(--map-outline);
   border-radius: 50%;
 }
 
@@ -5120,4 +5122,16 @@ textarea::placeholder {
   .diagram-legend .focus-toggle {
     display: none;
   }
+}
+
+/* Step 8 consistency pass (DESIGN-SYSTEM.md): page titles are 28px Plex Sans,
+   finding titles 23px; no serif. */
+.flow-card h1,
+.privacy-page h1 {
+  font: 600 var(--redesign-type-2xl) / 1.2 var(--font-body);
+}
+
+.finding-detail-heading h3 {
+  font-size: var(--redesign-type-xl);
+  line-height: 1.3;
 }
