@@ -8,7 +8,8 @@ import { mockTurnstile } from "./support/turnstile";
 const step3Mode = process.env.ARCHIBRIEF_REDESIGN_STEP3;
 const step4Mode = process.env.ARCHIBRIEF_REDESIGN_STEP4;
 const step5Mode = process.env.ARCHIBRIEF_REDESIGN_STEP5;
-const localMode = step5Mode ?? step4Mode;
+const step6Mode = process.env.ARCHIBRIEF_REDESIGN_STEP6;
+const localMode = step6Mode ?? step5Mode ?? step4Mode;
 const mode = localMode ?? step3Mode ?? process.env.ARCHIBRIEF_REDESIGN_BASELINE;
 if (!localMode && !step3Mode && mode === "capture") {
   throw new Error("Capture the historical baseline from the baseline branch.");
@@ -21,7 +22,11 @@ const step3Destination = path.resolve(
 const localDestination = path.resolve(
   __dirname,
   "../../docs/screenshots/local",
-  step5Mode ? "redesign-step5-2026-12-09" : "redesign-step4-2026-12-08",
+  step6Mode
+    ? "redesign-step6-2026-12-09"
+    : step5Mode
+      ? "redesign-step5-2026-12-09"
+      : "redesign-step4-2026-12-08",
 );
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
@@ -62,7 +67,7 @@ for (const { name, width, height } of viewports) {
           await document.fonts.ready;
         });
         const isReview = screen.endsWith("-evidence") || screen.endsWith("-stakeholder");
-        if (localMode && isReview) {
+        if (step6Mode || (localMode && isReview)) {
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         }
         const shot = await page.screenshot({
@@ -73,6 +78,22 @@ for (const { name, width, height } of viewports) {
           caret: "hide",
         });
         const filename = `${screen}-${name}-${theme}.jpg`;
+        if (step6Mode) {
+          if (!isReview) {
+            const before = await readFile(path.join(destination, filename));
+            expect(shot.equals(before), `Expected the redesigned ${filename} to differ`).toBe(
+              false,
+            );
+          }
+          const file = path.join(localDestination, filename);
+          if (mode === "capture") {
+            await mkdir(localDestination, { recursive: true });
+            await writeFile(file, shot);
+          } else {
+            expect((await readFile(file)).length).toBeGreaterThan(0);
+          }
+          return;
+        }
         if (localMode) {
           if (isReview) {
             if (mode === "capture") {
@@ -116,7 +137,10 @@ for (const { name, width, height } of viewports) {
       };
 
       await page.goto(PUBLIC_URL);
-      await expect(page.getByRole("heading", { level: 1 })).toContainText("with the receipts");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(
+        "the way an attacker would",
+      );
+      await expect(page.locator("#samples .landing-sample")).toHaveCount(3);
       await expect(page.getByRole("button", { name: "Start review" })).toBeEnabled();
       await record("landing");
 
@@ -148,7 +172,7 @@ for (const { name, width, height } of viewports) {
             .getByRole("tabpanel", { name: "Stakeholder" })
             .getByRole("heading", { name: "Findings", exact: true }),
         ).toBeVisible();
-        if (step5Mode) await openRecommended();
+        if (step6Mode || step5Mode) await openRecommended();
         await record(`${id}-stakeholder`);
       }
     });
@@ -157,10 +181,6 @@ for (const { name, width, height } of viewports) {
 
 async function captureFixtureProgress(page: Page, record: (screen: string) => Promise<void>) {
   const start = new Date("2026-12-08T12:00:00Z");
-  await page.addInitScript((fixtureOrigin) => {
-    // Always choose the first loading fact on this one screen.
-    if (location.origin === fixtureOrigin) Math.random = () => 0;
-  }, FIXTURE_URL);
   await page.clock.install({ time: start });
   await page.goto(FIXTURE_URL);
   await page.getByRole("button", { name: "Load reference fixture" }).click();
@@ -174,7 +194,7 @@ async function captureFixtureProgress(page: Page, record: (screen: string) => Pr
   await page.clock.pauseAt(now + 250);
   await begin.evaluate((button: HTMLButtonElement) => button.click());
   await expect(page.locator("#live-progress-heading")).toBeVisible();
-  await expect(page.getByRole("progressbar", { name: "Review progress" })).toBeVisible();
+  await expect(page.locator(".review-loading-status")).toContainText("Step 2 of 7");
   await record("fixture-progress");
   await page.clock.resume();
 }

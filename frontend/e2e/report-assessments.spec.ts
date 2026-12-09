@@ -40,7 +40,7 @@ test("risk, action and partial quality stay independent of evidence type", async
     }),
   );
   await page.goto(LIVE_URL);
-  await page.getByRole("button", { name: "See a real review" }).first().click();
+  await page.getByRole("link", { name: "See a demo review" }).first().click();
   await expect(page.getByLabel("Analysis quality")).toContainText("Analysis is partial");
   await expect(page.getByLabel("Analysis quality")).toContainText(
     "missing details do not establish absence",

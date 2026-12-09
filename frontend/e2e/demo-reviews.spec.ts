@@ -63,7 +63,8 @@ test.describe("demo reviews from saved files", () => {
     });
 
     await page.goto(LIVE_URL);
-    const strip = page.getByRole("region", { name: "No Terraform? Open a finished example" });
+    const strip = page.getByRole("region", { name: "Finished demo reviews" });
+    await strip.getByText("Browse all demos", { exact: true }).click();
     await expect(strip.getByRole("button")).toHaveCount(3);
     await strip.getByRole("button", { name: "FEC databases: open the full report" }).click();
 
@@ -113,14 +114,14 @@ test.describe("demo reviews from saved files", () => {
     expect(apiCalls).toEqual([]);
   });
 
-  test("the landing page's main button opens the featured real demo", async ({ page }) => {
+  test("the landing page's demo link opens the featured real demo", async ({ page }) => {
     const apiCalls: string[] = [];
     await page.route("**/mock-api/**", async (route) => {
       apiCalls.push(route.request().url());
       await route.fulfill({ status: 500, body: "" });
     });
     await page.goto(LIVE_URL);
-    await page.getByRole("button", { name: "See a real review" }).first().click();
+    await page.getByRole("link", { name: "See a demo review" }).first().click();
     await expect(page.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
     await page.getByRole("tab", { name: /^Stakeholder/ }).click();
     await expect(

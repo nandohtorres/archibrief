@@ -13,6 +13,11 @@ test.describe("fixture/demo critical path (no live API)", () => {
     page,
   }) => {
     await page.goto(FIXTURE_URL);
+    const homeStages = await page
+      .getByRole("list", { name: "Review stages" })
+      .locator("strong")
+      .allTextContents();
+    expect(homeStages).toHaveLength(7);
 
     await expect(page.getByRole("heading", { name: "Submit your Terraform" })).toBeVisible();
     await page.getByRole("button", { name: "Load reference fixture" }).click();
@@ -26,7 +31,11 @@ test.describe("fixture/demo critical path (no live API)", () => {
     await page.getByRole("button", { name: "Start fixture review" }).click();
 
     await expect(page.locator("#live-progress-heading")).toBeVisible();
-    await expect(page.getByRole("progressbar", { name: "Review progress" })).toBeVisible();
+    const timeline = page.getByRole("list", { name: "Review stages" });
+    await expect(timeline.locator("strong")).toHaveText(homeStages);
+    await expect(timeline.getByRole("listitem").first()).toContainText("Skipped in this preview");
+    await expect(page.locator(".review-loading-status")).toContainText(/Step [2-7] of 7/);
+    await expect(page.getByRole("button", { name: "Cancel preview" })).toBeVisible();
     await expect(
       page.getByText("Sample preview. No upload or AI review is running."),
     ).toBeVisible();

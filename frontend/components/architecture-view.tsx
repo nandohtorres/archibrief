@@ -118,7 +118,7 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const board = boardRef.current;
-    if (!canvas || !board || preview) return;
+    if (!canvas || !board) return;
     function update() {
       if (!canvas?.clientWidth) return;
       const horizontal = canvas.scrollWidth > canvas.clientWidth;
@@ -132,7 +132,7 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
     observer.observe(canvas);
     observer.observe(board);
     return () => observer.disconnect();
-  }, [layout, marks, preview, frameResources]);
+  }, [layout, marks, frameResources]);
 
   const framedResources = overflow
     ? layout.nodes.filter((node) => marks?.get(node.id) === "attached")
@@ -141,15 +141,9 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
     <div
       className="architecture-shell"
       data-review-map={preview ? undefined : ""}
-      style={
-        preview ? undefined : ({ "--review-map-board-width": `${layout.width}px` } as CSSProperties)
-      }
+      style={{ "--review-map-board-width": `${layout.width}px` } as CSSProperties}
     >
-      {preview ? (
-        <p className="diagram-swipe-hint" aria-hidden="true">
-          Swipe sideways to see the whole diagram →
-        </p>
-      ) : overflow ? (
+      {overflow ? (
         <p className="architecture-scroll-hint">
           {overflow === "horizontal"
             ? "Scroll sideways to see all lanes →"
@@ -267,7 +261,7 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
                     : undefined
                 }
                 aria-pressed={selectedId === node.id}
-                aria-label={`${resourceLabel(node)}, ${preview ? `${node.findings.length} finding${node.findings.length === 1 ? "" : "s"}` : findingCount(count)}`}
+                aria-label={`${resourceLabel(node)}, ${findingCount(preview ? node.findings.length : count)}`}
                 onClick={() => onSelect(node.id)}
               >
                 <NodeText node={node} />
@@ -541,7 +535,13 @@ export function ArchitecturePreview({ graph }: { graph: ArchitectureGraph }) {
   const selected = layout.nodes.find((node) => node.id === selectedId);
   return (
     <section className="report-section" aria-label="Architecture diagram">
-      <ArchitectureDrawing layout={layout} selectedId={selectedId} onSelect={onSelect} preview />
+      <ArchitectureDrawing
+        layout={layout}
+        label="Scrollable architecture diagram"
+        selectedId={selectedId}
+        onSelect={onSelect}
+        preview
+      />
       <div className="architecture-panel" aria-live="polite">
         {selected ? (
           <NodeDetails node={selected} layout={layout} />

@@ -1,6 +1,8 @@
 // The landing page above the submission flow, and how submissions answer
 // when they are paused or refused.
 import { expect, test } from "@playwright/test";
+import { BRIEF_ENTRIES } from "../lib/stakeholder-brief";
+import bankReport from "../public/demos/reports/breach-pattern.json";
 import { FIXTURE_URL, LIVE_URL, PUBLIC_URL } from "../playwright.config";
 import { fillSubmission } from "./support/submission";
 import { mockTurnstile } from "./support/turnstile";
@@ -8,10 +10,17 @@ import { mockTurnstile } from "./support/turnstile";
 test.describe("landing page", () => {
   test("shows the pitch, the real demos and the full submission form", async ({ page }) => {
     await page.goto(LIVE_URL);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("with the receipts");
-    await expect(page.getByRole("heading", { name: "Real reviews of AWS code" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "One review, two readers" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "See your AWS architecture the way an attacker would, then fix it with evidence.",
+    );
+    await expect(
+      page.getByRole("heading", { name: "Saved reviews of public AWS code" }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "One finding, two readers" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Submit your Terraform" })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Open a finished demo", exact: true }),
+    ).toHaveAttribute("href", "/?demo=breach-pattern");
     // Visitors learn there's a daily limit before they submit; there's no key field.
     await expect(page.locator(".limits-note")).toContainText("a few run each day");
     await expect(page.getByLabel("Admin key")).toHaveCount(0);
@@ -29,6 +38,37 @@ test.describe("landing page", () => {
 
     await page.getByRole("link", { name: "Submit your own Terraform" }).click();
     await expect(page).toHaveURL(/#submit$/);
+  });
+
+  test("the example cards and map use the saved bank finding and its catalogue", async ({
+    page,
+  }) => {
+    await page.goto(LIVE_URL);
+    const record = bankReport.findings.find(
+      ({ record }) => record.finding_id === "e0eff08e-bd54-4d2f-bb01-ac17890eb13d",
+    )!.record;
+    const example = page.getByRole("region", { name: "One finding, two readers" });
+    const cards = example.getByRole("article");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText(record.finding);
+    for (const field of [record.risk_impact, record.evidence, record.recommendation]) {
+      await expect(cards.first()).toContainText(field);
+    }
+    const entry = BRIEF_ENTRIES.ec2_imdsv2;
+    await expect(cards.last()).toContainText(entry.title);
+    await expect(cards.last()).toContainText(entry.risk);
+    await expect(cards.last().getByText("In farm terms", { exact: true })).toHaveCount(0);
+    await expect(cards.last()).toContainText(entry.work);
+    await expect(example.getByRole("button", { name: /simple|detailed/i })).toHaveCount(0);
+    const map = page.getByRole("region", { name: "Architecture drawn from the code" });
+    const resource = map.getByRole("button", { name: /ec2-vulnerable-proxy-server/ });
+    await resource.click();
+    await expect(resource).toHaveAttribute("aria-pressed", "true");
+    await expect(example.getByRole("link", { name: "Open the saved bank demo" })).toHaveAttribute(
+      "href",
+      "/?demo=breach-pattern",
+    );
+    await expect(page.locator("#samples .landing-stack")).toHaveCount(3);
   });
 
   test("a build without public submissions says so and sends nothing", async ({ page }) => {
@@ -64,9 +104,9 @@ test.describe("landing page", () => {
     await expect(page.getByText("challenge_rejected")).toHaveCount(0);
   });
 
-  test("the hero button opens a review at the top of the page", async ({ page }) => {
+  test("the hero link opens a review at the top of the page", async ({ page }) => {
     await page.goto(FIXTURE_URL);
-    await page.getByRole("button", { name: "See a real review" }).click();
+    await page.getByRole("link", { name: "See a demo review" }).click();
     await expect(page.locator("#report-heading")).toBeVisible();
     // Opened from far down the page, the report still starts at the top.
     await expect(page.locator("#report-heading")).toBeInViewport();
@@ -75,17 +115,19 @@ test.describe("landing page", () => {
 
   test("the logo goes back to the home page from a report", async ({ page }) => {
     await page.goto(LIVE_URL);
-    await page.getByRole("button", { name: "See a real review" }).click();
+    await page.getByRole("link", { name: "See a demo review" }).click();
     await expect(page.locator("#report-heading")).toBeVisible();
     await page.getByRole("button", { name: "ArchiBrief home" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("with the receipts");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "the way an attacker would",
+    );
     await expect(page.locator("#report-heading")).toHaveCount(0);
     expect(await page.evaluate(() => window.scrollY)).toBeLessThan(50);
   });
 
   test("a header link opens its home page section from a report", async ({ page }) => {
     await page.goto(LIVE_URL);
-    await page.getByRole("button", { name: "See a real review" }).click();
+    await page.getByRole("link", { name: "See a demo review" }).click();
     await expect(page.locator("#report-heading")).toBeVisible();
     await page.getByRole("navigation", { name: "Sections" }).getByText("How it works").click();
     await expect(page.locator("#report-heading")).toHaveCount(0);

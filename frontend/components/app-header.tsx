@@ -108,8 +108,8 @@ export function AppHeader({
         Skip to main content
       </a>
       <header
-        className={reviewDock ? "site-header review-dock" : "site-header"}
-        data-redesign={reviewDock ? "" : undefined}
+        className={reviewDock ? "site-header review-dock" : "site-header redesign-site-header"}
+        data-redesign=""
       >
         <button
           type="button"
@@ -119,7 +119,9 @@ export function AppHeader({
         >
           <BrandEmblem />
           <span className="brand-text">
-            <strong className="brand-name">ArchiBrief</strong>
+            <strong className="brand-name">
+              Archi<span>Brief</span>
+            </strong>
             <small className="brand-tagline">Your AWS architecture, briefed</small>
           </span>
         </button>

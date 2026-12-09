@@ -53,6 +53,7 @@ export interface LoadedDemo {
 const DEMOS_BASE = "/demos";
 // What "View sample review" opens.
 export const FEATURED_DEMO_ID = "breach-pattern";
+export const FEATURED_DEMO_HREF = `/?demo=${FEATURED_DEMO_ID}`;
 
 function isString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;

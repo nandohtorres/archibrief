@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppHeader, BrandEmblem, type ReviewDockControls } from "./app-header";
 import { DemoCards } from "./demo-cards";
 import { FailurePanel } from "./state-panel";
-import { LandingClosing, LandingIntro } from "./landing-intro";
+import { LandingClosing, LandingIntro, type LandingExample } from "./landing-intro";
 import { LiveProgressStep } from "./live-progress-step";
 import { PreflightStep } from "./preflight-step";
 import { ReportWorkspace } from "./report-workspace";
@@ -66,7 +66,7 @@ const emptySubmission: SubmissionValues = {
   archiveFile: null,
 };
 
-export function ArchiBriefApp() {
+export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExample }) {
   const [screen, setScreen] = useState<AppScreen>("submission");
   // The <html> attribute (set before paint in app/layout.tsx) is the source
   // of truth; state mirrors it so the toggle shows the right label.
@@ -81,7 +81,6 @@ export function ArchiBriefApp() {
   const [liveReviewId, setLiveReviewId] = useState<string | null>(null);
   const [recent, setRecent] = useState<RecentReview[]>([]);
   const [liveCurrentStage, setLiveCurrentStage] = useState<string | null>(null);
-  const [liveElapsedSeconds, setLiveElapsedSeconds] = useState(0);
   // The diagram the backend saved before the model ran, shown while waiting.
   const [liveArchitecture, setLiveArchitecture] = useState<ArchitectureGraph | null>(null);
   const [report, setReport] = useState<ReviewReport>(fixtureReport);
@@ -154,7 +153,8 @@ export function ArchiBriefApp() {
         const result = await fetchReview(liveReviewId);
         if (cancelled) return;
         failures = 0;
-        setLiveCurrentStage((result as ReviewStatusPointer).currentStage ?? null);
+        const reportedStage = (result as ReviewStatusPointer).currentStage;
+        if (reportedStage) setLiveCurrentStage(reportedStage);
         const preview = (result as ReviewStatusPointer).architecture;
         if (isArchitectureGraph(preview)) setLiveArchitecture(preview);
         if (result.status === "complete") {
@@ -211,15 +211,9 @@ export function ArchiBriefApp() {
         setScreen("failure");
       }
     };
-    setLiveElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
-    const elapsedTimer = window.setInterval(
-      () => setLiveElapsedSeconds((seconds) => seconds + 1),
-      1000,
-    );
     const firstPoll = window.setTimeout(poll, 1500);
     return () => {
       cancelled = true;
-      window.clearInterval(elapsedTimer);
       window.clearTimeout(firstPoll);
       window.clearTimeout(nextPoll);
     };
@@ -327,7 +321,10 @@ export function ArchiBriefApp() {
     demoNavigation.current += 1;
     setDemoLocation(null);
     if (screen === "submission") {
-      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document
+        .getElementById(id)
+        ?.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth" });
       return;
     }
     setRecent(recentReviews());
@@ -551,17 +548,24 @@ export function ArchiBriefApp() {
       ) : (
         <>
           {renderHeader()}
-          <main id="main-content" className={screen === "progress" ? "main-centered" : undefined}>
+          <main
+            id="main-content"
+            className={
+              screen === "progress" ? "review-grid-surface review-loading-page" : undefined
+            }
+            data-redesign={screen === "submission" || screen === "progress" ? "" : undefined}
+          >
             {screen === "submission" && (
               <>
                 <LandingIntro
+                  example={featuredExample}
                   sampleLoading={sampleLoading}
                   onOpenSample={openSample}
                   demos={
                     <DemoCards variant="landing" openingId={openingDemoId} onOpen={openDemo} />
                   }
                 />
-                <div id="submit" className="landing-submit">
+                <div id="submit" className="landing-submit review-grid-surface">
                   <SubmissionStep
                     apiConfigured={apiConfigured}
                     initialValues={submission}
@@ -599,9 +603,6 @@ export function ArchiBriefApp() {
                         Math.min(progressIndex, fixtureProgressStages.length - 1)
                       ].id
                     : liveCurrentStage
-                }
-                elapsedSeconds={
-                  progressMode === "fixture" ? Math.floor(progressIndex * 0.65) : liveElapsedSeconds
                 }
                 architecture={progressMode === "fixture" ? null : liveArchitecture}
                 onCancel={goHome}

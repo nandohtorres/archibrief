@@ -407,12 +407,22 @@ test("the progress screen appears at once and shows the diagram while the review
   await fillSubmission(page);
   await page.getByRole("button", { name: "Start review" }).click();
   // Before the upload has even been answered.
-  await expect(page.getByText("Uploading your Terraform")).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Did you know?" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Back to home" })).toHaveCount(0);
+  const status = page.locator(".review-loading-status");
+  const timeline = page.getByRole("list", { name: "Review stages" });
+  await expect(status).toContainText("Step 1 of 7");
+  await expect(status).toContainText("Uploading your Terraform");
+  await expect(timeline.getByRole("listitem")).toHaveCount(7);
+  await expect(page.getByRole("button", { name: "Cancel waiting" })).toHaveCount(0);
   releaseUpload();
   await expect(page.getByRole("heading", { name: "Architecture", exact: true })).toBeVisible();
-  await expect(page.getByText("Reasoning over the architecture and evidence")).toBeVisible();
+  await expect(status).toContainText("Step 4 of 7");
+  await expect(status).toContainText("Reasoning over the architecture and evidence");
+  await expect(timeline.locator('li[data-state="complete"]')).toHaveCount(3);
+  await expect(timeline.locator('[aria-current="step"]')).toContainText(
+    "Reasoning over the architecture and evidence",
+  );
+  await expect(page.getByRole("button", { name: "Cancel waiting" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /pause|skip/i })).toHaveCount(0);
   await expect(page.getByText(/GET \/reviews/)).toHaveCount(0);
   finished = true;
   await expect(page.locator("#report-heading")).toBeVisible({ timeout: 15_000 });

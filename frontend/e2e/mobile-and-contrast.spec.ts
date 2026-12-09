@@ -22,7 +22,7 @@ async function openInTheme(page: Page, theme: (typeof THEMES)[number]) {
 }
 
 async function openReport(page: Page) {
-  await page.getByRole("button", { name: "See a real review" }).first().click();
+  await page.getByRole("link", { name: "See a demo review" }).first().click();
   await expect(page.locator("#report-heading")).toBeVisible();
 }
 
@@ -77,17 +77,14 @@ test.describe("phone layout at 390px", () => {
 
   test("main actions are visible and large enough to tap", async ({ page }) => {
     await page.goto(FIXTURE_URL);
-    // The hero's actions are on the first screen: "See a real review" opens
+    // The hero's actions are on the first screen: "See a demo review" opens
     // the featured demo, the link goes to the submission form.
-    for (const name of [/See a real review/, /Submit your own Terraform/]) {
-      const action = page
-        .locator(".landing-actions")
-        .getByRole(name.source.startsWith("See") ? "button" : "link", { name });
+    for (const name of [/See a demo review/, /Submit your own Terraform/]) {
+      const action = page.locator(".landing-actions").getByRole("link", { name });
       await expect(action).toBeInViewport();
-      // WCAG 2.2 target size (minimum) is 24x24 CSS px.
-      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
-    const sample = page.getByRole("button", { name: "See a real review" }).first();
+    const sample = page.getByRole("link", { name: "See a demo review" }).first();
     expect((await sample.boundingBox())!.height).toBeGreaterThanOrEqual(24);
     await openReport(page);
     for (const name of ["Download", "New review"]) {
@@ -169,7 +166,7 @@ test("a saved dark theme is applied before paint, so nothing animates from light
   const state = await page.evaluate(() => ({
     transitions: document.getAnimations().filter((animation) => animation instanceof CSSTransition)
       .length,
-    heading: getComputedStyle(document.getElementById("demo-strip-heading")!).color,
+    heading: getComputedStyle(document.querySelector(".submission-demo-strip > p")!).color,
   }));
   expect(state.transitions).toBe(0);
   expect(state.heading).toBe("rgb(226, 226, 226)");
