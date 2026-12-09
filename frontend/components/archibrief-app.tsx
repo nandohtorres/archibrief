@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppHeader, BrandEmblem, type ReviewDockControls } from "./app-header";
 import { DemoCards } from "./demo-cards";
-import { FailurePanel } from "./state-panel";
+import { DemoNotFoundPanel, FailurePanel } from "./state-panel";
 import { LandingClosing, LandingIntro, type LandingExample } from "./landing-intro";
 import { LiveProgressStep } from "./live-progress-step";
 import { PreflightStep } from "./preflight-step";
@@ -334,10 +334,34 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
   }
 
   useEffect(() => {
-    if (pendingSection && screen === "submission") {
-      document.getElementById(pendingSection)?.scrollIntoView();
+    if (!pendingSection || screen !== "submission") return;
+    const target = document.getElementById(pendingSection);
+    if (!target) {
       setPendingSection(null);
+      return;
     }
+    target.scrollIntoView();
+    // The home page fills in sections (demos, the map) after it mounts, which
+    // moves the target down. Keep it in view while the page settles, unless
+    // the visitor scrolls first.
+    const observer = new ResizeObserver(() => target.scrollIntoView());
+    const stop = () => {
+      observer.disconnect();
+      setPendingSection(null);
+    };
+    observer.observe(document.body);
+    const timer = window.setTimeout(stop, 1500);
+    const options = { once: true, passive: true } as const;
+    window.addEventListener("wheel", stop, options);
+    window.addEventListener("touchmove", stop, options);
+    window.addEventListener("keydown", stop, options);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchmove", stop);
+      window.removeEventListener("keydown", stop);
+    };
   }, [pendingSection, screen]);
 
   function clearDemo() {
@@ -413,7 +437,10 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
         const entries = await fetchDemoIndex();
         if (disposed || attempt !== restore || navigation !== demoNavigation.current) return;
         const entry = entries.find((candidate) => candidate.id === id);
-        if (!entry) throw new Error("Unknown demo");
+        if (!entry) {
+          setScreen("demo-missing");
+          return;
+        }
         navigation += 1; // showDemo owns the next navigation ticket.
         await showDemo(entry, false);
       } catch {
@@ -612,6 +639,9 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
                 architecture={progressMode === "fixture" ? null : liveArchitecture}
                 onCancel={goHome}
               />
+            )}
+            {screen === "demo-missing" && (
+              <DemoNotFoundPanel onBack={() => goToSection("samples")} />
             )}
             {screen === "failure" && (
               <FailurePanel

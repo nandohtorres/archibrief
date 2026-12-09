@@ -1,6 +1,7 @@
 import type { FindingType } from "./contracts";
 
-export type AppScreen = "submission" | "preflight" | "progress" | "report" | "failure";
+export type AppScreen =
+  "submission" | "preflight" | "progress" | "report" | "failure" | "demo-missing";
 // Where the report on screen came from: the public sample (GET /demo),
 // a real review the admin ran, or the bundled fixture in a build with no
 // API configured. Drives labels and whether paid actions are offered.

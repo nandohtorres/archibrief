@@ -5,6 +5,29 @@ interface FailurePanelProps {
   sampleLoading: boolean;
 }
 
+// A demo link that names no saved demo. Nothing ran, so the failed-review
+// wording ("not published", "Edit submission") would be wrong here.
+export function DemoNotFoundPanel({ onBack }: { onBack: () => void }) {
+  return (
+    <section className="flow-card state-card failure-state" aria-labelledby="failure-heading">
+      <span className="state-icon" aria-hidden="true">
+        ?
+      </span>
+      <div className="step-kicker">Demo not found</div>
+      <h1 id="failure-heading">This demo could not be found</h1>
+      <p className="lede">
+        The link may be mistyped, or the demo may no longer be available. The saved demos are listed
+        on the home page.
+      </p>
+      <div className="form-actions centered">
+        <button className="button primary" type="button" onClick={onBack}>
+          Back to the demos
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function FailurePanel({ message, onRetry, onOpenSample, sampleLoading }: FailurePanelProps) {
   return (
     <section className="flow-card state-card failure-state" aria-labelledby="failure-heading">
