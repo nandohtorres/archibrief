@@ -18,4 +18,6 @@ This is disclosure, not an independent judgment that every rejected claim is fal
 
 ## Additional verification
 
-This change is built on the default-off verification candidate, which is still switched off after its first live trial (see [ADR-0063](adr/0063-bounded-finding-verification.md)). Its request protocol, verdicts, failure policy and budget are unchanged. This section's separate record format can receive verifier dispositions in a future coordinated change; a failed verification call still keeps the original findings marked unchecked under the existing policy. It does not silently move or suppress them.
+This change is built on the default-off verification candidate, which is still switched off after its live trials (see [ADR-0063](adr/0063-bounded-finding-verification.md)). Its request protocol, verdicts and budget are unchanged.
+
+Known issue, not fixed: when the verifier is on and its call fails or does not run, the findings it was meant to check currently move into **Unable to verify** (reason: the independent check did not finish). The intended behavior is to keep them in the main list, labeled as not independently checked, and to use Unable to verify only for per-finding check failures. The 2026-11-16 live trial showed the problem: the verifier never ran, no model finding was accepted, and each main report was rules-only. No fix has landed since. It does not affect live reviews while the verifier is off (`verify_findings = false` in `infra/environments/dev/main.tf`).
