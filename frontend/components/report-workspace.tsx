@@ -663,7 +663,6 @@ export function ReportWorkspace({
                   <h2 id="finding-list-heading" tabIndex={-1}>
                     Findings
                   </h2>
-
                 </div>
                 <div className="finding-filters" aria-label="Filter findings">
                   {(

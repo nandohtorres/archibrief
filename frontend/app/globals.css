@@ -5149,7 +5149,6 @@ textarea::placeholder {
   line-height: 1.2;
 }
 
-
 /* Round 2 polish (Fernando's live review, 2026-12-09) ------------------- */
 
 /* The top bar's background, rule and scroll shadow run the full window
@@ -5286,7 +5285,6 @@ textarea::placeholder {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
 
 /* Review page, round 2: no "What we found" block; the source note is a
    slim line under the title; the reader switch heads the findings. */
