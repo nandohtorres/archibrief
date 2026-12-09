@@ -250,7 +250,9 @@ export function ReportQuestions({
       <div className="section-heading-row">
         <div>
           <span className="section-kicker">After the report</span>
-          <h2 id="questions-heading">Ask ArchiBrief about this review</h2>
+          <h2 id="questions-heading" tabIndex={-1}>
+            Ask ArchiBrief about this review
+          </h2>
           <p>
             Every answer cites this review&apos;s findings or AWS guidance, or says it can&apos;t
             tell.

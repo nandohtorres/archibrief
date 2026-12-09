@@ -5,8 +5,16 @@ import { FIXTURE_URL, LIVE_URL, PUBLIC_URL } from "../playwright.config";
 import { fillSubmission } from "./support/submission";
 import { mockTurnstile } from "./support/turnstile";
 
-const mode = process.env.ARCHIBRIEF_REDESIGN_BASELINE;
+const step3Mode = process.env.ARCHIBRIEF_REDESIGN_STEP3;
+const mode = step3Mode ?? process.env.ARCHIBRIEF_REDESIGN_BASELINE;
+if (!step3Mode && mode === "capture") {
+  throw new Error("Capture the historical baseline from the baseline branch.");
+}
 const destination = path.resolve(__dirname, "../../docs/screenshots/redesign-baseline-2026-12-08");
+const step3Destination = path.resolve(
+  __dirname,
+  "../../docs/screenshots/redesign-step3-2026-12-08",
+);
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
   { name: "phone", width: 390, height: 844 },
@@ -17,7 +25,7 @@ test.use({ timezoneId: "UTC", deviceScaleFactor: 1 });
 
 for (const { name, width, height } of viewports) {
   for (const theme of ["light", "dark"] as const) {
-    test(`redesign baseline: ${name}, ${theme}`, async ({ page }) => {
+    test(`redesign baseline: ${name}, ${theme}`, async ({ page }, testInfo) => {
       test.skip(mode !== "capture" && mode !== "verify", "Opt-in screenshot baseline");
       test.setTimeout(90_000);
       await page.setViewportSize({ width, height });
@@ -46,12 +54,27 @@ for (const { name, width, height } of viewports) {
           animations: "disabled",
           caret: "hide",
         });
-        const file = path.join(destination, `${screen}-${name}-${theme}.jpg`);
+        const filename = `${screen}-${name}-${theme}.jpg`;
+        const isReview = screen.endsWith("-evidence") || screen.endsWith("-stakeholder");
+        if (step3Mode) {
+          const baseline = await readFile(path.join(destination, filename));
+          expect(shot.equals(baseline), `Unexpected baseline comparison for ${filename}`).toBe(
+            !isReview,
+          );
+        }
+        const folder = step3Mode ? step3Destination : destination;
+        const file = path.join(folder, filename);
         if (mode === "capture") {
-          await mkdir(destination, { recursive: true });
+          await mkdir(folder, { recursive: true });
           await writeFile(file, shot);
         } else {
           const before = await readFile(file);
+          // The changed review images are for visual comparison. Chromium can
+          // rasterize the sticky dock edge slightly differently across runs.
+          if (step3Mode && isReview) return;
+          if (!shot.equals(before)) {
+            await testInfo.attach("actual", { body: shot, contentType: "image/jpeg" });
+          }
           expect(shot.equals(before), `Image bytes changed in ${path.basename(file)}`).toBe(true);
         }
       };
@@ -74,7 +97,7 @@ for (const { name, width, height } of viewports) {
       for (const id of demoIds) {
         await page.goto(`${LIVE_URL}/?demo=${id}`);
         await expect(page.locator("#report-heading")).toBeVisible();
-        await expect(page.getByRole("tab", { name: /^Evidence Dashboard/ })).toHaveAttribute(
+        await expect(page.getByRole("tab", { name: "Engineer" })).toHaveAttribute(
           "aria-selected",
           "true",
         );

@@ -27,6 +27,7 @@ import {
 import { confidenceLabel, formatFindingId, workloadName } from "@/lib/workflow";
 import { BriefScene } from "./brief-scene";
 import { independentCheckLabel } from "@/lib/analysis-quality";
+import { actionLabels } from "./assessment-tag";
 
 interface StakeholderBriefProps {
   report: ReviewReport;
@@ -35,14 +36,15 @@ interface StakeholderBriefProps {
   reviewerNotes?: Map<string, ReviewerNote>;
   // True when the page shows a real title (a demo's) above this view.
   titled?: boolean;
+  selectedFindingId?: string | null;
+  onSelectFinding: (findingId: string | null) => void;
 }
 
 const SEVERITY_BARS: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1 };
 
 function severityWord(finding: ReportFinding): { word: string; bars: number; key: string } {
   const assessment = assessmentFor(finding);
-  if (assessment.action === "none") return { word: "No action proposed", bars: 0, key: "none" };
-  if (!assessment.severity) return { word: "Needs confirmation", bars: 0, key: "unknown" };
+  if (!assessment.severity) return { word: "Risk unrated", bars: 0, key: "unknown" };
   const word = assessment.severity[0].toUpperCase() + assessment.severity.slice(1);
   return { word, bars: SEVERITY_BARS[assessment.severity], key: assessment.severity };
 }
@@ -87,12 +89,14 @@ function BriefFinding({
   reviewerNote,
   onOpenTechnicalFinding,
   onAsk,
+  onSelectFinding,
 }: {
   row: BriefRow;
   open: boolean;
   reviewerNote: ReviewerNote | null;
   onOpenTechnicalFinding: (findingId: string) => void;
   onAsk: (finding: ReportFinding) => void;
+  onSelectFinding: (findingId: string | null) => void;
 }) {
   const { finding, card } = row;
   const tier = tierFor(card);
@@ -130,16 +134,24 @@ function BriefFinding({
   const subject = card.kind === "curated" ? card.subject : null;
   return (
     <details open={open} id={`brief-${finding.record.finding_id}`} className="brief-row">
-      <summary>
+      <summary
+        onClick={(event) => {
+          event.preventDefault();
+          onSelectFinding(open ? null : finding.record.finding_id);
+        }}
+      >
         <SeverityMark finding={finding} />
         <span className="brief-row-title">
           <small>
             {formatFindingId(finding.record.finding_id)}
             {subject && ` · ${subject}`}
           </small>
-          <strong>{cardTitle(card)}</strong>
+          <strong data-finding-heading role="heading" aria-level={4} tabIndex={-1}>
+            {cardTitle(card)}
+          </strong>
         </span>
         <span className="brief-row-tags">
+          <span className="type-tag">{actionLabels[assessmentFor(finding).action]}</span>
           <TierChip tier={tier} />
           {reviewerNote && <span className="brief-note-badge">Reviewer correction</span>}
         </span>
@@ -245,6 +257,8 @@ export function StakeholderBrief({
   onAsk,
   reviewerNotes = new Map(),
   titled = false,
+  selectedFindingId,
+  onSelectFinding,
 }: StakeholderBriefProps) {
   const model = buildBrief(report);
   const root = useRef<HTMLDivElement>(null);
@@ -277,13 +291,17 @@ export function StakeholderBrief({
     const query = window.matchMedia("(min-width: 681px)");
     setWide(query.matches);
   }, []);
-  const firstOpen = wide ? model.rows[0]?.finding.record.finding_id : undefined;
-  const rowProps = (row: BriefRow, open: boolean) => ({
+  const firstOpen =
+    selectedFindingId === undefined && wide
+      ? model.rows[0]?.finding.record.finding_id
+      : selectedFindingId;
+  const rowProps = (row: BriefRow) => ({
     row,
-    open,
+    open: row.finding.record.finding_id === firstOpen,
     reviewerNote: reviewerNotes.get(row.finding.record.finding_id) ?? null,
     onOpenTechnicalFinding,
     onAsk,
+    onSelectFinding,
   });
   return (
     <div className="guided-report stakeholder-brief" ref={root}>
@@ -315,10 +333,7 @@ export function StakeholderBrief({
           <h3 className="guided-section-heading">Findings that need a decision</h3>
           <div className="guided-findings brief-findings">
             {model.rows.map((row) => (
-              <BriefFinding
-                key={row.finding.record.finding_id}
-                {...rowProps(row, row.finding.record.finding_id === firstOpen)}
-              />
+              <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
             ))}
           </div>
         </>
@@ -333,7 +348,7 @@ export function StakeholderBrief({
           </p>
           <div className="guided-findings brief-findings">
             {model.noAction.map((row) => (
-              <BriefFinding key={row.finding.record.finding_id} {...rowProps(row, false)} />
+              <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
             ))}
           </div>
         </>

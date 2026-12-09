@@ -1,6 +1,13 @@
 import type { AppScreen } from "@/lib/workflow";
+import type { MouseEventHandler, ReactNode } from "react";
 
 type ThemeChoice = "light" | "dark";
+
+export interface ReviewDockControls {
+  tabs: ReactNode;
+  onTop: MouseEventHandler<HTMLButtonElement>;
+  onAsk: MouseEventHandler<HTMLButtonElement>;
+}
 
 interface AppHeaderProps {
   apiConfigured: boolean;
@@ -12,6 +19,7 @@ interface AppHeaderProps {
   onHome: () => void;
   // Scrolls to a home page section, going home first from other screens.
   onSection: (id: string) => void;
+  reviewDock?: ReviewDockControls;
 }
 
 const previews: Array<{ screen: AppScreen; label: string }> = [
@@ -92,13 +100,17 @@ export function AppHeader({
   onPreview,
   onHome,
   onSection,
+  reviewDock,
 }: AppHeaderProps) {
   return (
     <>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <header className="site-header">
+      <header
+        className={reviewDock ? "site-header review-dock" : "site-header"}
+        data-redesign={reviewDock ? "" : undefined}
+      >
         <button
           type="button"
           className="brand-lockup brand-home"
@@ -139,6 +151,24 @@ export function AppHeader({
           >
             New review
           </button>
+          {reviewDock && (
+            <>
+              <button
+                className="button secondary dock-top"
+                type="button"
+                onClick={reviewDock.onTop}
+              >
+                Top
+              </button>
+              <button
+                className="button secondary dock-ask"
+                type="button"
+                onClick={reviewDock.onAsk}
+              >
+                Ask questions
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="theme-toggle"
@@ -149,6 +179,7 @@ export function AppHeader({
             <ThemeIcon theme={theme} />
           </button>
         </div>
+        {reviewDock?.tabs}
       </header>
       {/* Development aid only - never rendered in a build pointed at a real API. */}
       {!apiConfigured && (

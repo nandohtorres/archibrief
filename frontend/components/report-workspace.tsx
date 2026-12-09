@@ -9,6 +9,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import type {
   AnalysisQuality,
@@ -26,11 +27,7 @@ import { canChangeReview, shareLink } from "@/lib/review-access";
 import { reviewerNotesById, type DemoEntry } from "@/lib/demos";
 import { buildReportHtml, downloadFile } from "@/lib/chat";
 import { buildReportExport, reportSnapshotLabel, withEvidenceLabel } from "@/lib/report-review";
-import {
-  filterAndSortFindings,
-  type FindingFilter,
-  type FindingSort,
-} from "@/lib/review-selection";
+import { selectReview, type FindingFilter, type FindingSort } from "@/lib/review-selection";
 import {
   formatFindingId,
   reportSourceLabels,
@@ -42,7 +39,8 @@ import { type DeeperPanelState } from "./deeper-panel";
 import { FindingDetail } from "./finding-detail";
 import { StakeholderBrief } from "./stakeholder-brief";
 import { ReportQuestions } from "./report-questions";
-import { AssessmentTag } from "./assessment-tag";
+import { FindingAssessmentLabels } from "./assessment-tag";
+import type { ReviewDockControls } from "./app-header";
 import { DownloadMenu } from "./download-menu";
 import { declarationScopeMessage, qualityMessage, scopeMessage } from "@/lib/analysis-quality";
 
@@ -56,11 +54,12 @@ interface ReportWorkspaceProps {
   // A demo's diagram, from its saved file. Other reports carry their own
   // (report.architecture); a report without one shows no diagram.
   architecture?: ArchitectureGraph | null;
+  renderHeader: (controls: ReviewDockControls) => ReactNode;
 }
 
-const DEFAULT_DETAIL_PANE_WIDTH = 75;
-const MIN_DETAIL_PANE_WIDTH = 45;
-const MAX_DETAIL_PANE_WIDTH = 85;
+const DEFAULT_DETAIL_PANE_WIDTH = 100;
+const MIN_DETAIL_PANE_WIDTH = 55;
+const MAX_DETAIL_PANE_WIDTH = 100;
 // backend/shared/deeper_jobs.py JOB_LIFETIME_SECONDS: a job's deadline is its
 // start plus this, so the panel can show elapsed time after a reload.
 const DEEPER_JOB_LIFETIME_SECONDS = 420;
@@ -71,6 +70,7 @@ export function ReportWorkspace({
   demo = null,
   demoChat = null,
   architecture: demoArchitecture = null,
+  renderHeader,
 }: ReportWorkspaceProps) {
   const [report, setReport] = useState(initialReport);
   const reviewerNotes = useMemo(() => reviewerNotesById(demo), [demo]);
@@ -82,6 +82,8 @@ export function ReportWorkspace({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FindingFilter>("all");
   const [sort, setSort] = useState<FindingSort>("priority");
+  const [detailed, setDetailed] = useState(true);
+  const [selectedBriefId, setSelectedBriefId] = useState<string | null>();
   const [findings, setFindings] = useState<ReportFinding[]>(report.findings.map(withEvidenceLabel));
   const [architectureFocus, setArchitectureFocus] = useState<{
     findingId: string;
@@ -158,17 +160,91 @@ export function ReportWorkspace({
   const [transcript, setTranscript] = useState<ChatTurn[]>([]);
   const [detailPaneWidth, setDetailPaneWidth] = useState(DEFAULT_DETAIL_PANE_WIDTH);
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLElement>(null);
+  const jump = useRef<{ origin: HTMLButtonElement; destination: HTMLElement } | null>(null);
 
-  const visibleFindings = useMemo(
-    () => filterAndSortFindings(findings, query, filter, sort),
-    [findings, query, filter, sort],
+  useEffect(() => {
+    const dock = document.querySelector(".review-dock");
+    const page = pageRef.current;
+    if (!dock || !page) return;
+    const syncHeight = () =>
+      page.style.setProperty("--review-dock-height", `${dock.getBoundingClientRect().height}px`);
+    syncHeight();
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(dock);
+    return () => observer.disconnect();
+  }, []);
+
+  const selection = useMemo(
+    () =>
+      selectReview(
+        {
+          review_id: report.review_id,
+          findings: view === "technical" ? findings : report.findings,
+        },
+        architecture,
+        {
+          reader: view,
+          query: view === "technical" ? query : "",
+          filter: view === "technical" ? filter : "all",
+          sort,
+          selectedFindingId: selectedId,
+        },
+      ),
+    [
+      report.review_id,
+      report.findings,
+      findings,
+      architecture,
+      view,
+      query,
+      filter,
+      sort,
+      selectedId,
+    ],
   );
-  const selected =
-    visibleFindings.find(({ record }) => record.finding_id === selectedId) ?? visibleFindings[0];
+  const { banner, priorityTarget, visibleFindings, selectedFinding: selected } = selection;
   const ruleCount = findings.filter(
     ({ record }) => record.type === "deterministic-rule-result",
   ).length;
   const assumptionCount = findings.filter(({ record }) => record.type === "assumption").length;
+
+  function moveFocus(destination: HTMLElement | null, origin?: HTMLButtonElement) {
+    if (!destination) return;
+    jump.current = origin ? { origin, destination } : null;
+    destination.focus({ preventScroll: true });
+    destination.scrollIntoView({ block: "start", behavior: "instant" });
+  }
+
+  function returnFromJump(event: KeyboardEvent<HTMLElement>) {
+    const current = jump.current;
+    if (event.key !== "Escape" || !current?.destination.contains(document.activeElement)) return;
+    event.preventDefault();
+    jump.current = null;
+    current.origin.focus();
+  }
+
+  function openPriority(origin: HTMLButtonElement) {
+    if (priorityTarget.kind === "none") return;
+    const { finding, reset } = priorityTarget;
+    const id = finding.record.finding_id;
+    if (reset.filter !== undefined) setFilter(reset.filter);
+    if (reset.query !== undefined) setQuery(reset.query);
+    if (view === "stakeholder") setSelectedBriefId(id);
+    else {
+      setDetailPaneWidth(DEFAULT_DETAIL_PANE_WIDTH);
+      setSelectedId(id);
+    }
+    window.requestAnimationFrame(() => {
+      const target =
+        view === "stakeholder"
+          ? document
+              .getElementById(`brief-${id}`)
+              ?.querySelector<HTMLElement>("[data-finding-heading]")
+          : document.getElementById("finding-detail-heading");
+      moveFocus(target ?? null, origin);
+    });
+  }
 
   function selectFinding(findingId: string) {
     setDetailPaneWidth(DEFAULT_DETAIL_PANE_WIDTH);
@@ -195,7 +271,7 @@ export function ReportWorkspace({
     const bounds = workspaceRef.current?.getBoundingClientRect();
     if (!bounds || bounds.width === 0) return;
 
-    const nextWidth = ((bounds.right - clientX) / bounds.width) * 100;
+    const nextWidth = ((clientX - bounds.left) / bounds.width) * 100;
     setDetailPaneWidth(Math.min(MAX_DETAIL_PANE_WIDTH, Math.max(MIN_DETAIL_PANE_WIDTH, nextWidth)));
   }
 
@@ -213,11 +289,11 @@ export function ReportWorkspace({
   function handleResizeKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      setDetailPaneWidth((current) => Math.min(MAX_DETAIL_PANE_WIDTH, current + 5));
+      setDetailPaneWidth((current) => Math.max(MIN_DETAIL_PANE_WIDTH, current - 5));
     }
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      setDetailPaneWidth((current) => Math.max(MIN_DETAIL_PANE_WIDTH, current - 5));
+      setDetailPaneWidth((current) => Math.min(MAX_DETAIL_PANE_WIDTH, current + 5));
     }
     if (event.key === "Home") {
       event.preventDefault();
@@ -403,393 +479,505 @@ export function ReportWorkspace({
     setStatus("Report downloaded with this conversation.");
   }
 
+  const tabs = (
+    <div className="report-view-switch" role="tablist" aria-label="Report presentation">
+      <button
+        id="technical-tab"
+        type="button"
+        role="tab"
+        aria-controls="technical-panel"
+        aria-selected={view === "technical"}
+        tabIndex={view === "technical" ? 0 : -1}
+        onClick={() => setView("technical")}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowRight" || event.key === "End") {
+            event.preventDefault();
+            setView("stakeholder");
+            document.getElementById("stakeholder-tab")?.focus();
+          }
+        }}
+      >
+        Engineer
+      </button>
+      <button
+        id="stakeholder-tab"
+        type="button"
+        role="tab"
+        aria-controls="stakeholder-panel"
+        aria-selected={view === "stakeholder"}
+        tabIndex={view === "stakeholder" ? 0 : -1}
+        onClick={() => setView("stakeholder")}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft" || event.key === "Home") {
+            event.preventDefault();
+            setView("technical");
+            document.getElementById("technical-tab")?.focus();
+          }
+        }}
+      >
+        Stakeholder
+      </button>
+    </div>
+  );
+
   return (
-    <section className="report-frame" aria-labelledby="report-heading">
-      <div className="report-summary">
-        <header className="report-header">
-          <div>
-            <span className="report-overline">{reportSourceLabels[source]}</span>
-            <h1 id="report-heading">{title}</h1>
-            <p>
-              {report.terraform_repo_ref} ·{" "}
-              {new Date(report.created_at).toLocaleString("en-US", {
-                dateStyle: "medium",
-                timeStyle: "short",
-                timeZone: "UTC",
-              })}{" "}
-              UTC
-            </p>
+    <>
+      {renderHeader({
+        tabs,
+        onTop: (event) => moveFocus(document.getElementById("report-heading"), event.currentTarget),
+        onAsk: (event) =>
+          moveFocus(
+            document.querySelector<HTMLInputElement>("#question-input:not(:disabled)") ??
+              document.getElementById("questions-heading"),
+            event.currentTarget,
+          ),
+      })}
+      <main
+        id="main-content"
+        className="review-page"
+        data-redesign=""
+        ref={pageRef}
+        onKeyDown={returnFromJump}
+      >
+        <section className="report-frame" aria-labelledby="report-heading">
+          <div className="report-summary">
+            <header className="report-header">
+              <div>
+                <span className="report-overline">{reportSourceLabels[source]}</span>
+                <h1 id="report-heading" tabIndex={-1}>
+                  {title}
+                </h1>
+                <p>
+                  {report.terraform_repo_ref} ·{" "}
+                  {new Date(report.created_at).toLocaleString("en-US", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                    timeZone: "UTC",
+                  })}{" "}
+                  UTC
+                </p>
+              </div>
+              <div className="report-header-actions">
+                {source === "live" && canChange && getApiBaseUrl() && (
+                  <button
+                    className="button secondary"
+                    type="button"
+                    onClick={() => void copyLink()}
+                  >
+                    Share link
+                  </button>
+                )}
+                <DownloadMenu onReport={downloadReport} onJson={exportLedger} />
+              </div>
+            </header>
+            {!canChange && (
+              <p className="read-only-note" role="note">
+                Shared read-only link. Chat and Go deeper are available in the browser that ran this
+                review.
+              </p>
+            )}
+            {demo && (
+              <aside className="demo-provenance" aria-label="About this demo">
+                <p>
+                  <strong>Source:</strong>{" "}
+                  <a href={demo.sourceUrl} target="_blank" rel="noopener noreferrer">
+                    {demo.source}
+                  </a>{" "}
+                  · {demo.license}
+                </p>
+                <p>{demo.disclaimer}</p>
+                <p>
+                  Every finding was checked by hand against the code.
+                  {reviewerNotes.size > 0
+                    ? ` ${reviewerNotes.size === 1 ? "One finding carries" : `${reviewerNotes.size} findings carry`} a reviewer note from that check.`
+                    : " The check found nothing to correct."}
+                </p>
+              </aside>
+            )}
           </div>
-          <div className="report-header-actions">
-            <button
-              className="button secondary"
-              type="button"
-              onClick={() =>
-                document.getElementById("ask-review")?.scrollIntoView({ block: "start" })
-              }
-            >
-              Ask questions ↓
-            </button>
-            {source === "live" && canChange && getApiBaseUrl() && (
-              <button className="button secondary" type="button" onClick={() => void copyLink()}>
-                Share link
+
+          <section className="report-content findings-banner" aria-labelledby="findings-heading">
+            <h2 id="findings-heading">What we found</h2>
+            <div className="banner-facts">
+              <p className="banner-risk">
+                <strong>{banner.highRisk} high risk</strong>
+                <span aria-hidden="true"> · </span>
+                <span>{banner.toReview} to review</span>
+              </p>
+              <p>{banner.confirmed} confirmed by a rule or independent check</p>
+              <p>{banner.action.needed} with action proposed</p>
+            </div>
+            {priorityTarget.kind === "finding" && (
+              <button
+                className="button primary"
+                type="button"
+                onClick={(event) => openPriority(event.currentTarget)}
+              >
+                Open recommended first action
               </button>
             )}
-            <DownloadMenu onReport={downloadReport} onJson={exportLedger} />
-          </div>
-        </header>
-        {!canChange && (
-          <p className="read-only-note" role="note">
-            Shared read-only link. Chat and Go deeper are available in the browser that ran this
-            review.
-          </p>
-        )}
-        {demo && (
-          <aside className="demo-provenance" aria-label="About this demo">
-            <p>
-              <strong>Source:</strong>{" "}
-              <a href={demo.sourceUrl} target="_blank" rel="noopener noreferrer">
-                {demo.source}
-              </a>{" "}
-              · {demo.license}
-            </p>
-            <p>{demo.disclaimer}</p>
-            <p>
-              Every finding was checked by hand against the code.
-              {reviewerNotes.size > 0
-                ? ` ${reviewerNotes.size === 1 ? "One finding carries" : `${reviewerNotes.size} findings carry`} a reviewer note from that check.`
-                : " The check found nothing to correct."}
-            </p>
-          </aside>
-        )}
+          </section>
 
-        <div className="report-metrics" aria-label="Report summary">
-          <Metric
-            label="Total findings"
-            value={String(findings.length)}
-            detail={
-              source === "fixture"
-                ? "Across the complete fixture ledger"
-                : "Across the full evidence ledger"
-            }
-          />
-          <Metric
-            label="Rule results"
-            value={String(ruleCount)}
-            detail="Deterministic checks, not a severity count"
-            emphasis
-          />
-          <Metric
-            label="Configuration size"
-            value={report.cost_estimate_tier}
-            detail="Resource-count band, not a bill estimate"
-          />
-          <Metric
-            label="Assumptions"
-            value={String(assumptionCount)}
-            detail="Named and versioned"
-          />
-        </div>
-        <aside className="scope-note" aria-label="Analysis quality">
-          <strong>Analysis quality</strong>
-          <p>{qualityMessage(report.analysis_quality)}</p>
-          <p>
-            <strong>Review coverage. </strong>
-            {declarationScopeMessage(report.review_scope)}
-          </p>
-          {report.analysis_scope && (
-            <p>
-              <strong>Configuration scope. </strong>
-              {scopeMessage(report.analysis_scope)}
-            </p>
-          )}
-          {report.deeper_jobs?.map((job) => (
-            <p key={job.job_id}>
-              Deeper review of {formatFindingId(job.parent_finding_id)}: {job.status}.
-              {job.status === "failed" && " Your original report remains available."}
-            </p>
-          ))}
-          {report.deeper_reviews?.map((run) => (
-            <p key={run.parent_finding_id}>
-              Deeper review of {formatFindingId(run.parent_finding_id)}:{" "}
-              {qualityMessage(run.analysis_quality)}
-            </p>
-          ))}
-          {report.report_projection && !report.report_projection.children_available && (
-            <p>Saved deeper findings are unavailable in this report configuration.</p>
-          )}
-          {!!report.report_projection?.excluded_child_count && (
-            <p>
-              Some saved deeper findings could not be included. Report completeness is limited;
-              reload before relying on its totals.
-            </p>
-          )}
-        </aside>
-        {findings.some(({ record }) => record.parent_finding_id) &&
-          !report.report_projection?.children_available && (
-            <p className="field-help">
-              The Stakeholder Brief, diagram and chat context cover the original report. Added
-              deeper findings are shown in the technical view and downloads.
-            </p>
-          )}
-      </div>
-
-      <div className="report-content">
-        <div className="report-view-switch" role="tablist" aria-label="Report presentation">
-          <button
-            id="technical-tab"
-            type="button"
-            role="tab"
-            aria-controls="technical-panel"
-            aria-selected={view === "technical"}
-            tabIndex={view === "technical" ? 0 : -1}
-            onClick={() => setView("technical")}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowRight" || event.key === "End") {
-                event.preventDefault();
-                setView("stakeholder");
-                document.getElementById("stakeholder-tab")?.focus();
-              }
-            }}
-          >
-            Evidence Dashboard <span>Technical</span>
-          </button>
-          <button
-            id="stakeholder-tab"
-            type="button"
-            role="tab"
-            aria-controls="stakeholder-panel"
-            aria-selected={view === "stakeholder"}
-            tabIndex={view === "stakeholder" ? 0 : -1}
-            onClick={() => setView("stakeholder")}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowLeft" || event.key === "Home") {
-                event.preventDefault();
-                setView("technical");
-                document.getElementById("technical-tab")?.focus();
-              }
-            }}
-          >
-            Stakeholder <span>Plain-language brief</span>
-          </button>
-        </div>
-
-        {view === "technical" ? (
-          <div id="technical-panel" role="tabpanel" aria-labelledby="technical-tab" tabIndex={0}>
-            <div className="finding-filters" aria-label="Filter findings">
-              {(
-                [
-                  "all",
-                  "needed",
-                  "critical",
-                  "high",
-                  "medium",
-                  "low",
-                  "none",
-                  "unknown",
-                ] as FindingFilter[]
-              ).map((value) => (
-                <button
-                  className={`finding-filter-${value}`}
-                  type="button"
-                  key={value}
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                >
-                  {value === "all"
-                    ? `All (${findings.length})`
-                    : value === "needed"
-                      ? "Action proposed"
-                      : value === "none"
-                        ? "No action proposed"
-                        : value === "unknown"
-                          ? "Unassessed"
-                          : `${value} risk`}
-                </button>
-              ))}
-            </div>
-            <p className="assessment-note">
-              Risk and action assessments are separate from evidence type and confidence. Each
-              assessment names its source; unassessed findings are not safety confirmations.
-            </p>
-            <div className="finding-toolbar">
-              <label htmlFor="finding-search">
-                Find findings
-                <input
-                  id="finding-search"
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search title, category, or type"
-                />
-                <span className="finding-count" role="status">
-                  {visibleFindings.length} {visibleFindings.length === 1 ? "finding" : "findings"}{" "}
-                  shown
-                </span>
-              </label>
-              <label htmlFor="finding-sort">
-                Sort
-                <select
-                  id="finding-sort"
-                  value={sort}
-                  onChange={(event) => setSort(event.target.value as FindingSort)}
-                >
-                  <option value="priority">Action first, then severity</option>
-                  <option value="confidence">Confidence: high to low</option>
-                  <option value="title">Title: A–Z</option>
-                </select>
-              </label>
-            </div>
-            {visibleFindings.length > 0 && selected ? (
+          <div className="report-content findings-content">
+            {view === "technical" ? (
               <div
-                className="evidence-workspace"
-                ref={workspaceRef}
-                style={
-                  {
-                    "--finding-navigation-width": `${100 - detailPaneWidth}fr`,
-                    "--finding-detail-width": `${detailPaneWidth}fr`,
-                  } as CSSProperties
-                }
+                id="technical-panel"
+                role="tabpanel"
+                aria-labelledby="technical-tab"
+                tabIndex={0}
               >
-                <ul className="finding-list" aria-label="Findings">
-                  {visibleFindings.map((finding) => (
-                    <li key={finding.record.finding_id}>
-                      <button
-                        type="button"
-                        aria-current={selected.record.finding_id === finding.record.finding_id}
-                        onClick={() => selectFinding(finding.record.finding_id)}
-                      >
-                        <span className="finding-list-main">
-                          <strong>{finding.record.finding}</strong>
-                          {finding.independent_check === "not-independently-checked" && (
-                            <small>Not independently checked</small>
-                          )}
-                          {finding.independent_check === "fix-needs-confirmation" && (
-                            <small>Confirm the safe change</small>
-                          )}
-                          {finding.record.parent_finding_id && (
-                            <span className="finding-list-deeper">
-                              ↳ From deeper analysis of{" "}
-                              {formatFindingId(finding.record.parent_finding_id)}
-                            </span>
-                          )}
-                          <span>
-                            <AssessmentTag finding={finding} />
-                            <i className="category-tag">{finding.record.category}</i>
-                            <i className="type-tag">{finding.record.type}</i>
-                          </span>
-                        </span>
-                        <span className="finding-list-score">
-                          {Math.round(finding.record.confidence * 100)}%
-                        </span>
-                      </button>
-                    </li>
+                <div className="finding-section-heading">
+                  <h2>Findings</h2>
+                  <div
+                    className="finding-detail-mode"
+                    role="group"
+                    aria-label="Engineer card detail"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={!detailed}
+                      onClick={() => setDetailed(false)}
+                    >
+                      Simple
+                    </button>
+                    <button type="button" aria-pressed={detailed} onClick={() => setDetailed(true)}>
+                      Detailed
+                    </button>
+                  </div>
+                </div>
+                <div className="finding-filters" aria-label="Filter findings">
+                  {(
+                    [
+                      "all",
+                      "needed",
+                      "critical",
+                      "high",
+                      "medium",
+                      "low",
+                      "none",
+                      "unknown",
+                    ] as FindingFilter[]
+                  ).map((value) => (
+                    <button
+                      className={`finding-filter-${value}`}
+                      type="button"
+                      key={value}
+                      aria-pressed={filter === value}
+                      onClick={() => setFilter(value)}
+                    >
+                      {value === "all"
+                        ? `All (${selection.counts.total})`
+                        : value === "needed"
+                          ? "Action proposed"
+                          : value === "none"
+                            ? "No action proposed"
+                            : value === "unknown"
+                              ? "Unassessed"
+                              : `${value} risk`}
+                    </button>
                   ))}
-                </ul>
-                <div
-                  className="workspace-resizer"
-                  role="separator"
-                  aria-label="Resize finding detail"
-                  aria-orientation="vertical"
-                  aria-valuemin={MIN_DETAIL_PANE_WIDTH}
-                  aria-valuemax={MAX_DETAIL_PANE_WIDTH}
-                  aria-valuenow={Math.round(detailPaneWidth)}
-                  aria-valuetext={`Finding detail uses ${Math.round(detailPaneWidth)}% of the workspace`}
-                  tabIndex={0}
-                  onDoubleClick={() => setDetailPaneWidth(DEFAULT_DETAIL_PANE_WIDTH)}
-                  onKeyDown={handleResizeKeyDown}
-                  onPointerDown={handleResizePointerDown}
-                  onPointerMove={handleResizePointerMove}
-                />
-                <FindingDetail
-                  finding={selected}
-                  reviewerNote={reviewerNotes.get(selected.record.finding_id) ?? null}
-                  onAsk={askAboutFinding}
-                  onShowArchitecture={architecture ? showOnArchitecture : undefined}
-                  onGoDeeper={canChange ? goDeeper : undefined}
-                  deeper={deeperState(selected.record.finding_id)}
-                  onOpenFinding={selectFinding}
-                />
+                </div>
+                <p className="assessment-note">
+                  Risk and action assessments are separate from evidence type and confidence. Each
+                  assessment names its source; unassessed findings are not safety confirmations.
+                </p>
+                <div className="finding-toolbar">
+                  <label htmlFor="finding-search">
+                    Find findings
+                    <input
+                      id="finding-search"
+                      type="search"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      placeholder="Search title, category, or type"
+                    />
+                  </label>
+                  <label htmlFor="finding-sort">
+                    Sort
+                    <select
+                      id="finding-sort"
+                      value={sort}
+                      onChange={(event) => setSort(event.target.value as FindingSort)}
+                    >
+                      <option value="priority">Action first, then severity</option>
+                      <option value="confidence">Confidence: high to low</option>
+                      <option value="title">Title: A–Z</option>
+                    </select>
+                  </label>
+                </div>
+                <p className="finding-count" role="status" aria-live="polite">
+                  {selection.counts.visible}{" "}
+                  {selection.counts.visible === 1 ? "finding" : "findings"} shown
+                </p>
+                {visibleFindings.length > 0 && selected ? (
+                  <div className="evidence-workspace" ref={workspaceRef}>
+                    <ul className="finding-list" aria-label="Findings">
+                      {visibleFindings.map((finding) => {
+                        const id = finding.record.finding_id;
+                        const isOpen = selected.record.finding_id === id;
+                        const assessment = selection.assessmentsByFindingId.get(id)!;
+                        return (
+                          <li key={id}>
+                            <button
+                              type="button"
+                              aria-current={isOpen}
+                              aria-expanded={isOpen}
+                              aria-controls={isOpen ? "finding-detail" : undefined}
+                              onClick={() => selectFinding(finding.record.finding_id)}
+                            >
+                              <span className="finding-list-main">
+                                <strong>{finding.record.finding}</strong>
+                                {finding.independent_check === "not-independently-checked" && (
+                                  <small>Not independently checked</small>
+                                )}
+                                {finding.independent_check === "fix-needs-confirmation" && (
+                                  <small>Confirm the safe change</small>
+                                )}
+                                {finding.record.parent_finding_id && (
+                                  <span className="finding-list-deeper">
+                                    ↳ From deeper analysis of{" "}
+                                    {formatFindingId(finding.record.parent_finding_id)}
+                                  </span>
+                                )}
+                                <span>
+                                  <FindingAssessmentLabels assessment={assessment} />
+                                  <i className="category-tag">{finding.record.category}</i>
+                                  <i className="type-tag">{finding.record.type}</i>
+                                </span>
+                              </span>
+                              <span className="finding-list-score">
+                                {Math.round(finding.record.confidence * 100)}%
+                              </span>
+                            </button>
+                            {isOpen && (
+                              <div
+                                className="inline-finding-detail"
+                                style={
+                                  {
+                                    "--inline-finding-width": `${detailPaneWidth}%`,
+                                  } as CSSProperties
+                                }
+                              >
+                                <FindingDetail
+                                  finding={finding}
+                                  assessment={assessment}
+                                  detailed={detailed}
+                                  reviewerNote={
+                                    reviewerNotes.get(selected.record.finding_id) ?? null
+                                  }
+                                  onAsk={askAboutFinding}
+                                  onShowArchitecture={architecture ? showOnArchitecture : undefined}
+                                  onGoDeeper={canChange ? goDeeper : undefined}
+                                  deeper={deeperState(selected.record.finding_id)}
+                                  onOpenFinding={selectFinding}
+                                />
+
+                                <div
+                                  className="workspace-resizer"
+                                  role="separator"
+                                  aria-label="Resize finding detail"
+                                  aria-orientation="vertical"
+                                  aria-valuemin={MIN_DETAIL_PANE_WIDTH}
+                                  aria-valuemax={MAX_DETAIL_PANE_WIDTH}
+                                  aria-valuenow={Math.round(detailPaneWidth)}
+                                  aria-valuetext={`Finding detail uses ${Math.round(detailPaneWidth)}% of the workspace`}
+                                  tabIndex={0}
+                                  onDoubleClick={() =>
+                                    setDetailPaneWidth(DEFAULT_DETAIL_PANE_WIDTH)
+                                  }
+                                  onKeyDown={handleResizeKeyDown}
+                                  onPointerDown={handleResizePointerDown}
+                                  onPointerMove={handleResizePointerMove}
+                                />
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="empty-state">
+                    <span aria-hidden="true">⌕</span>
+                    <h2>No findings match</h2>
+                    <p>
+                      Clear the search or choose another risk filter. The evidence ledger has not
+                      changed.
+                    </p>
+                    <button
+                      className="button secondary"
+                      type="button"
+                      onClick={() => {
+                        setQuery("");
+                        setFilter("all");
+                      }}
+                    >
+                      Clear filters
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="empty-state">
-                <span aria-hidden="true">⌕</span>
-                <h2>No findings match</h2>
-                <p>
-                  Clear the search or choose another risk filter. The evidence ledger has not
-                  changed.
-                </p>
-                <button
-                  className="button secondary"
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setFilter("all");
-                  }}
-                >
-                  Clear filters
-                </button>
+              <div
+                id="stakeholder-panel"
+                role="tabpanel"
+                aria-labelledby="stakeholder-tab"
+                tabIndex={0}
+              >
+                <StakeholderBrief
+                  report={{ ...report, findings: report.findings.map(withEvidenceLabel) }}
+                  reviewerNotes={reviewerNotes}
+                  titled={demo !== null}
+                  onOpenTechnicalFinding={openTechnicalFinding}
+                  onAsk={askAboutFinding}
+                  selectedFindingId={selectedBriefId}
+                  onSelectFinding={setSelectedBriefId}
+                />
               </div>
             )}
+
+            {status && (
+              <p className="action-status" role="status">
+                {status}
+              </p>
+            )}
           </div>
-        ) : (
-          <div
-            id="stakeholder-panel"
-            role="tabpanel"
-            aria-labelledby="stakeholder-tab"
-            tabIndex={0}
-          >
-            <StakeholderBrief
-              report={{ ...report, findings: report.findings.map(withEvidenceLabel) }}
-              reviewerNotes={reviewerNotes}
-              titled={demo !== null}
-              onOpenTechnicalFinding={openTechnicalFinding}
-              onAsk={askAboutFinding}
+
+          <div className="report-content claims-slot">
+            <UnableToVerify report={report} />
+          </div>
+
+          {architecture && (
+            <div className="report-content overview-slot">
+              <ArchitectureView
+                graph={architecture}
+                findings={findings}
+                focus={architectureFocus}
+                onOpenFinding={openTechnicalFinding}
+              />
+            </div>
+          )}
+
+          <div className="report-content">
+            <ReportQuestions
+              reviewId={report.review_id}
+              source={source}
+              findings={findings}
+              selectedFindingId={selectedId}
+              questionSeed={questionSeed}
+              seedFindingId={seedFindingId}
+              demoChat={demoChat}
+              reviewerNotes={demo?.reviewerNotes}
+              onQuestionSeedConsumed={consumeQuestionSeed}
+              onOpenFinding={openTechnicalFinding}
+              onTranscriptChange={setTranscript}
+              onDownload={downloadReport}
+              readOnly={!canChange}
             />
+            <div className="snapshot-bar">{reportSnapshotLabel(findings)}</div>
           </div>
-        )}
-
-        {status && (
-          <p className="action-status" role="status">
-            {status}
-          </p>
-        )}
-      </div>
-
-      <div className="report-content">
-        <UnableToVerify report={report} />
-      </div>
-
-      {architecture && (
-        <div className="report-content">
-          <ArchitectureView
-            graph={architecture}
-            findings={findings}
-            focus={architectureFocus}
-            onOpenFinding={openTechnicalFinding}
-          />
-        </div>
-      )}
-
-      <div className="report-content">
-        <ReportQuestions
-          reviewId={report.review_id}
-          source={source}
-          findings={findings}
-          selectedFindingId={selectedId}
-          questionSeed={questionSeed}
-          seedFindingId={seedFindingId}
-          demoChat={demoChat}
-          reviewerNotes={demo?.reviewerNotes}
-          onQuestionSeedConsumed={consumeQuestionSeed}
-          onOpenFinding={openTechnicalFinding}
-          onTranscriptChange={setTranscript}
-          onDownload={downloadReport}
-          readOnly={!canChange}
-        />
-        <div className="snapshot-bar">{reportSnapshotLabel(findings)}</div>
-      </div>
-    </section>
+          <section
+            className="report-content workload-context"
+            aria-labelledby="workload-context-heading"
+          >
+            <h2 id="workload-context-heading">Workload context</h2>
+            {demo && <p>{demo.brief}</p>}
+            {report.baseline_answers.length > 0 ? (
+              <>
+                <p>
+                  {demo
+                    ? "Context declared for this demo."
+                    : "Context declared by the submitter. Any review assumptions are marked below."}
+                </p>
+                <dl className="workload-values">
+                  {report.baseline_answers.map((answer) => (
+                    <div key={answer.field}>
+                      <dt>{answer.label}</dt>
+                      <dd>
+                        {answer.value || "Not recorded"}
+                        {answer.outcome === "assumption" && <span> · Review assumption</span>}
+                        {answer.outcome === "not-observable" && <span> · Not observable</span>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : (
+              <p>No workload answers were recorded in this review.</p>
+            )}
+            <div className="report-metrics" aria-label="Report summary">
+              <Metric
+                label="Total findings"
+                value={String(findings.length)}
+                detail={
+                  source === "fixture"
+                    ? "Across the complete fixture ledger"
+                    : "Across the full evidence ledger"
+                }
+              />
+              <Metric
+                label="Rule results"
+                value={String(ruleCount)}
+                detail="Deterministic checks, not a severity count"
+                emphasis
+              />
+              <Metric
+                label="Configuration size"
+                value={report.cost_estimate_tier}
+                detail="Resource-count band, not a bill estimate"
+              />
+              <Metric
+                label="Assumptions"
+                value={String(assumptionCount)}
+                detail="Named and versioned"
+              />
+            </div>
+            <aside className="scope-note" aria-label="Analysis quality">
+              <strong>Analysis quality</strong>
+              <p>{qualityMessage(report.analysis_quality)}</p>
+              <p>
+                <strong>Review coverage. </strong>
+                {declarationScopeMessage(report.review_scope)}
+              </p>
+              {report.analysis_scope && (
+                <p>
+                  <strong>Configuration scope. </strong>
+                  {scopeMessage(report.analysis_scope)}
+                </p>
+              )}
+              {report.deeper_jobs?.map((job) => (
+                <p key={job.job_id}>
+                  Deeper review of {formatFindingId(job.parent_finding_id)}: {job.status}.
+                  {job.status === "failed" && " Your original report remains available."}
+                </p>
+              ))}
+              {report.deeper_reviews?.map((run) => (
+                <p key={run.parent_finding_id}>
+                  Deeper review of {formatFindingId(run.parent_finding_id)}:{" "}
+                  {qualityMessage(run.analysis_quality)}
+                </p>
+              ))}
+              {report.report_projection && !report.report_projection.children_available && (
+                <p>Saved deeper findings are unavailable in this report configuration.</p>
+              )}
+              {!!report.report_projection?.excluded_child_count && (
+                <p>
+                  Some saved deeper findings could not be included. Report completeness is limited;
+                  reload before relying on its totals.
+                </p>
+              )}
+            </aside>
+            {findings.some(({ record }) => record.parent_finding_id) &&
+              !report.report_projection?.children_available && (
+                <p className="field-help">
+                  The Stakeholder Brief, diagram and chat context cover the original report. Added
+                  deeper findings are shown in the technical view and downloads.
+                </p>
+              )}
+          </section>
+        </section>
+      </main>
+    </>
   );
 }
 

@@ -38,7 +38,7 @@ test("keyboard-only sample, report tabs, filtering, and return to submission", a
   await page.keyboard.press("Enter");
   await expect(page.locator("#report-heading")).toBeVisible();
 
-  const technical = page.getByRole("tab", { name: /Evidence Dashboard/ });
+  const technical = page.getByRole("tab", { name: "Engineer" });
   const guided = page.getByRole("tab", { name: /^Stakeholder/ });
   await tabTo(page, technical);
   await page.keyboard.press("ArrowRight");
@@ -51,10 +51,10 @@ test("keyboard-only sample, report tabs, filtering, and return to submission", a
   const search = page.locator("#finding-search");
   await tabTo(page, search);
   await page.keyboard.type("no-such-finding-launch-check");
-  await expect(page.locator(".finding-list button")).toHaveCount(0);
+  await expect(page.locator(".finding-list > li > button")).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Backspace");
-  await expect(page.locator(".finding-list button").first()).toBeVisible();
+  await expect(page.locator(".finding-list > li > button").first()).toBeVisible();
   await page.getByRole("button", { name: "New review", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Submit your Terraform" })).toBeVisible();

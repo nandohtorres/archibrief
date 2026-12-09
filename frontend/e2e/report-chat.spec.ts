@@ -132,6 +132,11 @@ test.describe("report chat (mocked network)", () => {
     });
 
     const chat = page.locator("#ask-review");
+    const askFromDock = page.getByRole("button", { name: "Ask questions", exact: true });
+    await askFromDock.press("Enter");
+    await expect(page.getByLabel("Ask about this architecture review")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(askFromDock).toBeFocused();
     await expect(chat.getByText("2 of 5 questions left on this review")).toBeVisible();
     await expect(
       chat.getByRole("button", { name: /Which issues should I fix first/ }),
@@ -151,7 +156,7 @@ test.describe("report chat (mocked network)", () => {
     const citedTitle = "Lambda execution role grants s3:* on *";
     await page
       .getByRole("list", { name: "Findings", exact: true })
-      .getByRole("button")
+      .locator(":scope > li > button")
       .filter({ hasNotText: citedTitle })
       .first()
       .click();

@@ -127,7 +127,7 @@ test.describe("live critical path (mocked network)", () => {
       page.getByText(/Stakeholder Brief, diagram and chat context cover the original report/),
     ).toBeVisible();
     // Back on the parent, its results show inline instead of a second run.
-    await page.locator(".finding-list button").first().click();
+    await page.locator(".finding-list > li > button").first().click();
     await expect(page.getByText("1 new finding", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Go deeper", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Open full finding" }).click();

@@ -143,7 +143,9 @@ test("each filter, search and sort updates both the visible findings and their c
   );
   await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
   const filters = page.getByLabel("Filter findings");
-  const titles = page.getByRole("list", { name: "Findings", exact: true }).locator("li strong");
+  const titles = page
+    .getByRole("list", { name: "Findings", exact: true })
+    .locator(".finding-list-main > strong");
   const visibleCount = page.locator(".finding-count");
   const allByPriority = ["Zeta", "Alpha", "Gamma", "Beta", "Epsilon", "Delta"];
   async function expectFindings(names: string[]) {

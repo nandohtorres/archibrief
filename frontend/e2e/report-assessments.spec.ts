@@ -49,7 +49,7 @@ test("risk, action and partial quality stay independent of evidence type", async
     "Some expressions could not be checked",
   );
   await expect(page.getByLabel("Analysis quality")).toContainText("2 of 3 retained, 1 rejected");
-  await expect(page.locator(".finding-list button").first()).toContainText(
+  await expect(page.locator(".finding-list > li > button").first()).toContainText(
     "A critical risk classified as a fact",
   );
   await page.getByRole("button", { name: "critical risk", exact: true }).click();

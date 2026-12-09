@@ -106,7 +106,7 @@ test.describe("demo reviews from saved files", () => {
     await expect(page.getByText(/SSRF-to-S3 attack chain/).first()).toBeVisible();
 
     // Going deeper on a saved demo starts nothing.
-    await page.getByRole("tab", { name: /Evidence Dashboard|Technical/ }).click();
+    await page.getByRole("tab", { name: "Engineer" }).click();
     await page.getByRole("button", { name: "Go deeper" }).first().click();
     await expect(page.getByText(/part of the saved demo review/)).toBeVisible();
 

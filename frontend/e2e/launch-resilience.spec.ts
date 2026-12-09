@@ -81,11 +81,11 @@ test("long finding text and many findings remain searchable and exportable at 32
   await page.route("**/mock-api/demo", (route) => route.fulfill({ json: report }));
   await page.goto(LIVE_URL);
   await page.getByRole("button", { name: "See a real review" }).first().click();
-  await expect(page.locator(".finding-list button")).toHaveCount(80);
+  await expect(page.locator(".finding-list > li > button")).toHaveCount(80);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.locator("#finding-search").fill("Launch content 79");
-  await expect(page.locator(".finding-list button")).toHaveCount(1);
-  await page.locator(".finding-list button").click();
+  await expect(page.locator(".finding-list > li > button")).toHaveCount(1);
+  await page.locator(".finding-list > li > button").click();
   await expect(page.locator("#finding-detail")).toContainText("finding 79");
   const downloadEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download", exact: true }).click();
