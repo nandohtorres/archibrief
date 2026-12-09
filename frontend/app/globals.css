@@ -106,7 +106,9 @@
   }
 }
 
-/* Opt-in measurements for the redesign, using the inherited theme palette. */
+/* The redesign's type, spacing and width scale (DESIGN-SYSTEM.md). Defined on
+   the root as well since step 8, so every rule can use the same tokens. */
+:root,
 [data-redesign] {
   --redesign-type-xs: 11px;
   --redesign-type-sm: 13px;
