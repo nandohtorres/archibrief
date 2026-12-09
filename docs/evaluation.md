@@ -2,7 +2,16 @@
 
 ## Current accuracy checkpoint (2026-11-16)
 
-R1 measured the first accuracy repairs (PR #68): development Critical/High 28/31 (baseline 31/31), false claims 3.2 per review (5.2), unsafe fixes 0 (1.0). Held-out Critical/High was 8/12 (R0 10/12); the two cohorts are kept separate. The recall loss is still open. The five rules from PR #69 are live but not yet re-measured. See [current status](current-status.md). Historical results below keep their original dates.
+R1 measured the first accuracy repairs (PR #68): development Critical/High 28/31 (baseline 31/31), false claims 3.2 per review (5.2), unsafe fixes 0 (1.0). Held-out Critical/High was 8/12 (R0 10/12); the two cohorts are kept separate. The recall loss is still open. R1 is the last scored round. The five rules from PR #69, the no-delete rule from PR #72 and the verifier are live or built but have not been measured; the missing proof is an R2 paired run of the current build on the development and held-out cases with a same-day control. See [current status](current-status.md). Historical results below keep their original dates.
+
+### Verifier live trials (2026-11-16, not scored)
+
+Two live trials of the independent verifier ([ADR-0063](adr/0063-bounded-finding-verification.md)) ran after R1. Neither measures accuracy:
+
+- **First trial** (PR #73, 4f8ff6a, 8 reviews: 5 development, 3 held-out). The verifier never ran: Bedrock's strict tool mode rejected its schema. 74 model findings were attempted and 0 accepted. 64 moved to Unable to verify, 48 of them because the check did not finish; none was deleted and Disproved was empty. Every main report was rules-only. This measured an outage, so it was not scored.
+- **Second trial** (after the PR #74 schema fix). The verifier ran (about 12k input tokens, 14 s), but 3 of 4 verdicts failed validation.
+
+The verifier was then switched off (`verify_findings = false`, `infra/environments/dev/main.tf` line 97) and stays off.
 
 The test suites are measured locally with no AWS calls or paid model runs,
 and CI runs them on every pull request. The [live hard tests](#live-hard-tests)
