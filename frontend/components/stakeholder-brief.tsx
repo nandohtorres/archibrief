@@ -6,20 +6,21 @@ import { useEffect, useRef, useState } from "react";
 import type { ReportFinding, ReviewReport, Severity } from "@/lib/contracts";
 import type { ReviewerNote } from "@/lib/demos";
 import { assessmentFor } from "@/lib/assessment";
+import type { ArchitectureLayout } from "@/lib/architecture";
+import type { FindingPlacement } from "@/lib/review-selection";
 import {
   EVIDENCE_STATE_LABELS,
   MONEY_NOTE,
   SAFETY_SENTENCE,
   SOURCE_LABELS,
-  TIER_EXPLANATIONS,
   TIER_LABELS,
   TIER_LEGEND,
   briefCoverage,
+  briefCardSections,
   buildBrief,
   evidenceStateFor,
   cardTitle,
   protectionJobs,
-  tierFor,
   withoutMoney,
   type BriefRow,
   type Tier,
@@ -28,9 +29,12 @@ import { confidenceLabel, formatFindingId, workloadName } from "@/lib/workflow";
 import { BriefScene } from "./brief-scene";
 import { independentCheckLabel } from "@/lib/analysis-quality";
 import { actionLabels } from "./assessment-tag";
+import { FindingArchitecture } from "./architecture-view";
 
 interface StakeholderBriefProps {
   report: ReviewReport;
+  mapLayout: ArchitectureLayout | null;
+  placements: ReadonlyMap<string, FindingPlacement>;
   onOpenTechnicalFinding: (findingId: string) => void;
   onAsk: (finding: ReportFinding) => void;
   reviewerNotes?: Map<string, ReviewerNote>;
@@ -87,6 +91,8 @@ function BriefFinding({
   row,
   open,
   reviewerNote,
+  mapLayout,
+  placement,
   onOpenTechnicalFinding,
   onAsk,
   onSelectFinding,
@@ -94,35 +100,22 @@ function BriefFinding({
   row: BriefRow;
   open: boolean;
   reviewerNote: ReviewerNote | null;
+  mapLayout: ArchitectureLayout | null;
+  placement: FindingPlacement | undefined;
   onOpenTechnicalFinding: (findingId: string) => void;
   onAsk: (finding: ReportFinding) => void;
   onSelectFinding: (findingId: string | null) => void;
 }) {
   const { finding, card } = row;
-  const tier = tierFor(card);
+  const [risk, approval, exposed, location] = briefCardSections(card);
   const technical = withoutMoney(finding.record.finding);
-  const moneyRemoved = technical.removed || (card.kind !== "curated" && card.moneyRemoved);
-  const sections: Array<[string, string]> =
-    card.kind === "curated"
-      ? [
-          ["Risk", card.entry.risk],
-          ["Work proposed", card.entry.work],
-          ["Helps prevent", card.entry.prevents],
-          ["Still exposed", card.entry.stillExposed],
-        ]
-      : card.kind === "summary"
-        ? [
-            ["Risk", card.summary],
-            ["Work proposed", card.action],
-            ["Helps prevent", "Not stated in this summary. Check the technical evidence."],
-            ["Still exposed", "Not stated in this summary. Check the technical evidence."],
-          ]
-        : [
-            ["Risk", card.risk],
-            ["Work proposed", card.action],
-            ["Helps prevent", "Not stated for this finding."],
-            ["Still exposed", "Not stated for this finding."],
-          ];
+  const subject = card.kind === "curated" && card.subject ? withoutMoney(card.subject) : null;
+  const correction = reviewerNote ? withoutMoney(reviewerNote.note) : null;
+  const moneyRemoved =
+    technical.removed ||
+    subject?.removed ||
+    correction?.removed ||
+    (card.kind !== "curated" && card.moneyRemoved);
   const sourceLabel =
     card.kind === "curated"
       ? SOURCE_LABELS.curated
@@ -131,7 +124,6 @@ function BriefFinding({
         : card.notObservable
           ? SOURCE_LABELS.notObservable
           : SOURCE_LABELS.technical;
-  const subject = card.kind === "curated" ? card.subject : null;
   return (
     <details open={open} id={`brief-${finding.record.finding_id}`} className="brief-row">
       <summary
@@ -144,7 +136,7 @@ function BriefFinding({
         <span className="brief-row-title">
           <small>
             {formatFindingId(finding.record.finding_id)}
-            {subject && ` · ${subject}`}
+            {subject && ` · ${subject.text}`}
           </small>
           <strong data-finding-heading role="heading" aria-level={4} tabIndex={-1}>
             {cardTitle(card)}
@@ -152,17 +144,17 @@ function BriefFinding({
         </span>
         <span className="brief-row-tags">
           <span className="type-tag">{actionLabels[assessmentFor(finding).action]}</span>
-          <TierChip tier={tier} />
+          <TierChip tier={approval.tier} />
           {reviewerNote && <span className="brief-note-badge">Reviewer correction</span>}
         </span>
         <i aria-hidden="true">›</i>
       </summary>
       <div className="brief-row-body">
         {independentCheckLabel(finding) && <p>{independentCheckLabel(finding)}</p>}
-        {reviewerNote && (
+        {reviewerNote && correction && (
           <aside className="reviewer-note" aria-label="Reviewer correction">
             <strong>Reviewer correction · {reviewerNote.verdict}</strong>
-            <p>{reviewerNote.note}</p>
+            <p>{correction.text}</p>
           </aside>
         )}
         <p className="brief-source">
@@ -175,13 +167,6 @@ function BriefFinding({
           )}
           {sourceLabel}
         </p>
-        {card.kind === "curated" && card.entry.analogy && (
-          <div className="plain-terms">
-            <h4>In farm terms</h4>
-            <p>{card.entry.analogy}</p>
-            {card.entry.scene && <BriefScene scene={card.entry.scene} />}
-          </div>
-        )}
         {card.kind === "curated" && (
           <p className="brief-evidence-state">
             <strong>What the evidence shows:</strong>{" "}
@@ -189,30 +174,46 @@ function BriefFinding({
             <span className="brief-principle">{card.entry.principle}</span>
           </p>
         )}
-        <dl className="brief-sections">
-          {sections.map(([label, text]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{text}</dd>
+        <section className="brief-story-section">
+          <h5>{risk.heading}</h5>
+          {risk.analogy && (
+            <div className="plain-terms">
+              <h6>In farm terms</h6>
+              <p>{risk.analogy}</p>
+              {risk.scene && <BriefScene scene={risk.scene} />}
             </div>
-          ))}
-        </dl>
-        <div className="brief-commitment">
-          <h4>
-            Typical commitment: <TierChip tier={tier} />
-          </h4>
-          <p>
-            {tier
-              ? TIER_EXPLANATIONS[tier]
-              : "Unclassified: there is no typical commitment for this kind of finding. Someone who knows the system needs to scope it."}
-          </p>
-          {card.kind === "curated" && card.entry.biggerIf && (
-            <p>
-              <strong>Bigger if</strong> {card.entry.biggerIf}
-            </p>
           )}
-          <p className="brief-legend-inline">{TIER_LEGEND}</p>
-        </div>
+          <p>{risk.text}</p>
+        </section>
+        <section className="brief-story-section">
+          <h5>{approval.heading}</h5>
+          <dl className="brief-sections">
+            <div>
+              <dt>Work proposed</dt>
+              <dd>{approval.work}</dd>
+            </div>
+            <div>
+              <dt>Helps prevent</dt>
+              <dd>{approval.prevents}</dd>
+            </div>
+          </dl>
+          <div className="brief-commitment">
+            <h6>
+              Typical commitment: <TierChip tier={approval.tier} />
+            </h6>
+            <p>{approval.explanation}</p>
+            {approval.biggerIf && (
+              <p>
+                <strong>Bigger if</strong> {approval.biggerIf}
+              </p>
+            )}
+            <p className="brief-legend-inline">{TIER_LEGEND}</p>
+          </div>
+        </section>
+        <section className="brief-story-section">
+          <h5>{exposed.heading}</h5>
+          <p>{exposed.text}</p>
+        </section>
         {moneyRemoved && <p className="brief-money-note">{MONEY_NOTE}</p>}
         <p className="card-technical">
           <strong>Technical finding:</strong> {technical.text}
@@ -233,6 +234,14 @@ function BriefFinding({
             Ask about this finding
           </button>
         </div>
+        <FindingArchitecture
+          key={open ? "open" : "closed"}
+          layout={mapLayout}
+          placement={placement ?? { kind: "not-placed", scope: null }}
+          heading={location.heading}
+          headingLevel="h5"
+          draw={open}
+        />
       </div>
     </details>
   );
@@ -253,6 +262,8 @@ function introText(report: ReviewReport, model: ReturnType<typeof buildBrief>): 
 
 export function StakeholderBrief({
   report,
+  mapLayout,
+  placements,
   onOpenTechnicalFinding,
   onAsk,
   reviewerNotes = new Map(),
@@ -299,6 +310,8 @@ export function StakeholderBrief({
     row,
     open: row.finding.record.finding_id === firstOpen,
     reviewerNote: reviewerNotes.get(row.finding.record.finding_id) ?? null,
+    mapLayout,
+    placement: placements.get(row.finding.record.finding_id),
     onOpenTechnicalFinding,
     onAsk,
     onSelectFinding,

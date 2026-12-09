@@ -467,9 +467,15 @@ const placementReasons: Record<UnplacedFindingScope, string> = {
 export function FindingArchitecture({
   layout,
   placement,
+  heading = "Location of this finding",
+  headingLevel: Heading = "h4",
+  draw = true,
 }: {
   layout: ArchitectureLayout | null;
   placement: FindingPlacement;
+  heading?: string;
+  headingLevel?: "h4" | "h5";
+  draw?: boolean;
 }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
@@ -484,24 +490,32 @@ export function FindingArchitecture({
 
   return (
     <section className="finding-architecture" aria-labelledby={`${id}-heading`}>
-      <h4 id={`${id}-heading`}>Location of this finding</h4>
+      <Heading id={`${id}-heading`}>{heading}</Heading>
       {layout && placement.kind === "placed" && attached.length > 0 ? (
         <>
           <p className="architecture-placement">
             <strong>Highlighted resources:</strong> {attached.map(resourceLabel).join("; ")}
           </p>
-          <button
-            className="button secondary finding-map-toggle"
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={`${id}-drawing`}
-            onClick={() => setExpanded((current) => !current)}
-          >
-            {expanded ? "Hide map" : "Show on map"}
-          </button>
-          <div className="finding-map-content" id={`${id}-drawing`} data-expanded={expanded}>
-            <ArchitectureDrawing layout={layout} label="Finding location diagram" marks={marks} />
-          </div>
+          {draw && (
+            <>
+              <button
+                className="button secondary finding-map-toggle"
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={`${id}-drawing`}
+                onClick={() => setExpanded((current) => !current)}
+              >
+                {expanded ? "Hide map" : "Show on map"}
+              </button>
+              <div className="finding-map-content" id={`${id}-drawing`} data-expanded={expanded}>
+                <ArchitectureDrawing
+                  layout={layout}
+                  label="Finding location diagram"
+                  marks={marks}
+                />
+              </div>
+            </>
+          )}
         </>
       ) : (
         <p className="architecture-placement">

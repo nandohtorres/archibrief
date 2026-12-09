@@ -15,12 +15,14 @@ import { assessmentFor } from "../../frontend/lib/assessment";
 import { buildReportHtml } from "../../frontend/lib/chat";
 import { buildReportExport } from "../../frontend/lib/report-review";
 import { fixtureReport } from "../../frontend/lib/fixtures";
+import { hasMoney } from "../../frontend/lib/money-policy";
 import {
   AMOUNT_PLACEHOLDER,
   BRIEF_ENTRIES,
   PRESENTATION_VERSION,
   TIER_LABELS,
   briefCardFor,
+  briefCardSections,
   EVIDENCE_STATE_LABELS,
   briefCoverage,
   evidenceStateFor,
@@ -131,6 +133,67 @@ function report(
     ...extra,
   };
 }
+
+describe("stakeholder card sections", () => {
+  it.each([
+    [
+      "curated",
+      rule("r1", "Versioning is absent", "s3_versioning"),
+      "dated-copies",
+      "light",
+    ],
+    ["summary", model("m1"), null, "needs-scoping"],
+    [
+      "no catalog entry",
+      rule("r2", "Something new", "unknown_rule"),
+      null,
+      null,
+    ],
+    [
+      "curated without a comparison",
+      rule("r3", "Public route", "api_route_no_authorization"),
+      null,
+      "needs-scoping",
+    ],
+  ] as const)(
+    "keeps the section order for a %s card",
+    (_, finding, scene, tier) => {
+      const card = briefCardFor(finding);
+      const sections = briefCardSections(card);
+      const [risk, approval, exposed] = sections;
+      expect(sections.map(({ heading }) => heading)).toEqual([
+        "What could happen",
+        "What we're asking you to approve",
+        "Still exposed",
+        "Location of this finding",
+      ]);
+      expect(risk.scene).toBe(scene);
+      if (scene) expect(risk.analogy).toBe(BRIEF_ENTRIES.s3_versioning.analogy);
+      else expect(risk.analogy).toBeNull();
+      expect(approval.tier).toBe(tier);
+      if (card.kind !== "curated") {
+        expect(approval.prevents).toMatch(/^Not stated/);
+        expect(exposed.text).toMatch(/^Not stated/);
+      }
+    },
+  );
+
+  it("keeps dollar amounts out of the rendered card section data", () => {
+    const catalog = Object.keys(BRIEF_ENTRIES).map((concern) =>
+      rule(concern, "Curated risk", concern),
+    );
+    const fallback = rule("fallback", "Risk costs $40", "unknown_rule");
+    fallback.record.risk_impact = "Recovery may cost USD 1,200.";
+    fallback.record.recommendation = "Scope a fix quoted at $3.50 per month.";
+    for (const finding of [...catalog, model("m1"), fallback]) {
+      const card = briefCardFor(finding);
+      expect(hasMoney(JSON.stringify([card, briefCardSections(card)]))).toBe(
+        false,
+      );
+    }
+    expect(hasMoney(JSON.stringify(TIER_LABELS))).toBe(false);
+  });
+});
 
 const scope: NonNullable<ReviewReport["review_scope"]> = {
   version: "review-scope-public@1",

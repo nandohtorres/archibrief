@@ -263,7 +263,7 @@ export function ReportQuestions({
           {mode === "live"
             ? "Cited answers"
             : mode === "sample"
-              ? "Sample answers"
+              ? "Example answers"
               : "Offline preview"}
         </span>
       </div>
@@ -274,8 +274,8 @@ export function ReportQuestions({
           <strong>Bound to this report snapshot</strong>
           Answers use the workload brief, the findings and their evidence, the resource settings and
           AWS Well-Architected guidance. They can&apos;t see live AWS and never change the report.
-          Saved answers retain the evidence available when they were written; they are not
-          regenerated when deeper findings are added.
+          Check the citations against AWS guidance. Saved answers retain the evidence available when
+          they were written; they are not regenerated when deeper findings are added.
         </p>
       </div>
 
@@ -442,7 +442,9 @@ export function ReportQuestions({
       <p className="chat-disclaimer">
         {mode === "fixture"
           ? "Static interaction preview: no model is called and no conversation is stored."
-          : "AI-generated from this review snapshot. Cited answers, not certification. Suggested questions are free; questions you type use this review's allowance. Conversations are kept for 7 days."}
+          : mode === "sample"
+            ? "Saved example answers are available to read without starting a new conversation."
+            : "AI-generated from this review snapshot. Cited answers, not certification. Suggested questions are free; questions you type use this review's allowance. Conversations are kept for 7 days."}
       </p>
     </section>
   );

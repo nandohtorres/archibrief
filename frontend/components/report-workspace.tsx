@@ -889,6 +889,8 @@ export function ReportWorkspace({
               >
                 <StakeholderBrief
                   report={{ ...report, findings: report.findings.map(withEvidenceLabel) }}
+                  mapLayout={architectureLayout}
+                  placements={scopeSelection.placements}
                   reviewerNotes={reviewerNotes}
                   titled={demo !== null}
                   onOpenTechnicalFinding={openTechnicalFinding}

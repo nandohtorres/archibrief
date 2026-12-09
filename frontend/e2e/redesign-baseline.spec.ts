@@ -7,8 +7,10 @@ import { mockTurnstile } from "./support/turnstile";
 
 const step3Mode = process.env.ARCHIBRIEF_REDESIGN_STEP3;
 const step4Mode = process.env.ARCHIBRIEF_REDESIGN_STEP4;
-const mode = step4Mode ?? step3Mode ?? process.env.ARCHIBRIEF_REDESIGN_BASELINE;
-if (!step4Mode && !step3Mode && mode === "capture") {
+const step5Mode = process.env.ARCHIBRIEF_REDESIGN_STEP5;
+const localMode = step5Mode ?? step4Mode;
+const mode = localMode ?? step3Mode ?? process.env.ARCHIBRIEF_REDESIGN_BASELINE;
+if (!localMode && !step3Mode && mode === "capture") {
   throw new Error("Capture the historical baseline from the baseline branch.");
 }
 const destination = path.resolve(__dirname, "../../docs/screenshots/redesign-baseline-2026-12-08");
@@ -16,9 +18,10 @@ const step3Destination = path.resolve(
   __dirname,
   "../../docs/screenshots/redesign-step3-2026-12-08",
 );
-const step4Destination = path.resolve(
+const localDestination = path.resolve(
   __dirname,
-  "../../docs/screenshots/local/redesign-step4-2026-12-08",
+  "../../docs/screenshots/local",
+  step5Mode ? "redesign-step5-2026-12-09" : "redesign-step4-2026-12-08",
 );
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
@@ -46,13 +49,20 @@ for (const { name, width, height } of viewports) {
       });
       await mockTurnstile(page);
 
+      const openRecommended = async () => {
+        await page.getByRole("button", { name: "Open recommended first action" }).click();
+        const showMap = page.getByRole("button", { name: "Show on map", exact: true });
+        if (name === "phone" && (await showMap.isVisible())) await showMap.click();
+      };
+
       const record = async (screen: string) => {
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await page.evaluate(async () => {
           window.scrollTo({ top: 0, behavior: "instant" });
           await document.fonts.ready;
         });
-        if (step4Mode && (screen.endsWith("-evidence") || screen.endsWith("-stakeholder"))) {
+        const isReview = screen.endsWith("-evidence") || screen.endsWith("-stakeholder");
+        if (localMode && isReview) {
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         }
         const shot = await page.screenshot({
@@ -63,12 +73,15 @@ for (const { name, width, height } of viewports) {
           caret: "hide",
         });
         const filename = `${screen}-${name}-${theme}.jpg`;
-        const isReview = screen.endsWith("-evidence") || screen.endsWith("-stakeholder");
-        if (step4Mode) {
+        if (localMode) {
           if (isReview) {
             if (mode === "capture") {
-              await mkdir(step4Destination, { recursive: true });
-              await writeFile(path.join(step4Destination, filename), shot);
+              await mkdir(localDestination, { recursive: true });
+              await writeFile(path.join(localDestination, filename), shot);
+            } else if (step5Mode) {
+              expect(
+                (await readFile(path.join(localDestination, filename))).length,
+              ).toBeGreaterThan(0);
             }
           } else {
             const baseline = await readFile(path.join(destination, filename));
@@ -127,16 +140,13 @@ for (const { name, width, height } of viewports) {
         await expect(
           page.getByRole("heading", { name: "Architecture", exact: true }),
         ).toBeVisible();
-        if (step4Mode) {
-          await page.getByRole("button", { name: "Open recommended first action" }).click();
-          const showMap = page.getByRole("button", { name: "Show on map", exact: true });
-          if (name === "phone" && (await showMap.isVisible())) await showMap.click();
-        }
+        if (localMode) await openRecommended();
         await record(`${id}-evidence`);
         await page.getByRole("tab", { name: /^Stakeholder/ }).click();
         await expect(
           page.getByRole("heading", { name: "Stakeholder Brief", exact: true }),
         ).toBeVisible();
+        if (step5Mode) await openRecommended();
         await record(`${id}-stakeholder`);
       }
     });

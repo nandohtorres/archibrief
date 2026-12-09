@@ -806,6 +806,43 @@ export function cardTitle(card: BriefCard): string {
   return card.kind === "curated" ? card.entry.title : card.title;
 }
 
+export function briefCardSections(card: BriefCard) {
+  const entry = card.kind === "curated" ? card.entry : null;
+  const unstated =
+    card.kind === "summary"
+      ? "Not stated in this summary. Check the technical evidence."
+      : "Not stated for this finding.";
+  const tier = tierFor(card);
+  return [
+    {
+      heading: "What could happen",
+      text:
+        card.kind === "curated"
+          ? card.entry.risk
+          : card.kind === "summary"
+            ? card.summary
+            : card.risk,
+      analogy: entry?.analogy ?? null,
+      scene: entry?.scene ?? null,
+    },
+    {
+      heading: "What we're asking you to approve",
+      work: card.kind === "curated" ? card.entry.work : card.action,
+      prevents: entry?.prevents ?? unstated,
+      tier,
+      explanation: tier
+        ? TIER_EXPLANATIONS[tier]
+        : "Unclassified: there is no typical commitment for this kind of finding. Someone who knows the system needs to scope it.",
+      biggerIf: entry?.biggerIf,
+    },
+    {
+      heading: "Still exposed",
+      text: entry?.stillExposed ?? unstated,
+    },
+    { heading: "Location of this finding" },
+  ] as const;
+}
+
 export const SOURCE_LABELS = {
   curated: "Standard explanation for this kind of finding, reviewed by hand.",
   model:
@@ -925,7 +962,7 @@ export function protectionJobs(model: BriefModel): ProtectionJob[] {
       job: "Decide who may even knock: firewall rules, public addresses and access permissions.",
       status: status(
         "gates",
-        "No finding in this report. That does not prove the gates are set well.",
+        "No findings shown for gate rules. This review does not establish whether they are set well.",
       ),
     },
     {
@@ -938,13 +975,16 @@ export function protectionJobs(model: BriefModel): ProtectionJob[] {
       job: "A checkpoint at the customer entrance that screens web requests. It guards that entrance, not the whole system.",
       status: status(
         "screening",
-        "No finding in this report. This review only checks it for CloudFront distributions.",
+        "No findings shown for web-request screening. This review only checks it for CloudFront distributions.",
       ),
     },
     {
       name: "Activity records",
       job: "A logbook of who did what. It helps find out what happened; it doesn't stop anything.",
-      status: status("records", "No finding in this report. That does not prove records are kept."),
+      status: status(
+        "records",
+        "No findings shown for activity records. This review does not establish whether records are kept.",
+      ),
     },
   ];
 }
