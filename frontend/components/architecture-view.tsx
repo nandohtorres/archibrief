@@ -120,7 +120,14 @@ const ArchitectureDrawing = memo(function ArchitectureDrawing({
     const board = boardRef.current;
     if (!canvas || !board) return;
     function update() {
-      if (!canvas?.clientWidth) return;
+      if (!canvas?.clientWidth || !board) return;
+      // Desktop: shrink the drawing to fit its card instead of spilling out
+      // or scrolling sideways (step 8). Phones keep a contained scroll.
+      const fit =
+        window.matchMedia("(min-width: 681px)").matches && layout.width > canvas.clientWidth
+          ? Math.max(canvas.clientWidth / layout.width, 0.5)
+          : 1;
+      board.style.zoom = fit < 1 ? String(fit) : "";
       const horizontal = canvas.scrollWidth > canvas.clientWidth;
       const vertical = canvas.scrollHeight > canvas.clientHeight;
       setOverflow(horizontal ? (vertical ? "both" : "horizontal") : vertical ? "vertical" : null);

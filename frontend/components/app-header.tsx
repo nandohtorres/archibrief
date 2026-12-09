@@ -1,13 +1,13 @@
 import type { AppScreen } from "@/lib/workflow";
-import type { MouseEventHandler, ReactNode } from "react";
+import { useEffect, useState, type MouseEventHandler, type ReactNode } from "react";
 
 type ThemeChoice = "light" | "dark";
 
+// Review pages put Download and a back-to-top button in the same thin bar
+// (step 8). The reader switch lives in the page, not here.
 export interface ReviewDockControls {
-  tabs: ReactNode;
   download: ReactNode;
   onTop: MouseEventHandler<HTMLButtonElement>;
-  onAsk: MouseEventHandler<HTMLButtonElement>;
 }
 
 interface AppHeaderProps {
@@ -103,13 +103,37 @@ export function AppHeader({
   onSection,
   reviewDock,
 }: AppHeaderProps) {
+  // A soft shadow fades in once the page has moved, like the portfolio's bar.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setScrolled(window.scrollY > 8);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
   return (
     <>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
       <header
-        className={reviewDock ? "site-header review-dock" : "site-header redesign-site-header"}
+        className={[
+          "site-header",
+          reviewDock ? "review-dock" : "redesign-site-header",
+          scrolled && "is-scrolled",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         data-redesign=""
       >
         <button
@@ -170,25 +194,7 @@ export function AppHeader({
               </svg>
             )}
           </button>
-          {reviewDock && (
-            <>
-              <button
-                className="button secondary dock-top"
-                type="button"
-                onClick={reviewDock.onTop}
-              >
-                Top
-              </button>
-              <button
-                className="button secondary dock-ask"
-                type="button"
-                onClick={reviewDock.onAsk}
-              >
-                Ask questions
-              </button>
-              {reviewDock.download}
-            </>
-          )}
+          {reviewDock?.download}
           <button
             type="button"
             className="theme-toggle"
@@ -198,8 +204,30 @@ export function AppHeader({
           >
             <ThemeIcon theme={theme} />
           </button>
+          {reviewDock && (
+            <button
+              type="button"
+              className="icon-button dock-top"
+              aria-label="Back to top"
+              title="Back to top"
+              onClick={reviewDock.onTop}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </button>
+          )}
         </div>
-        {reviewDock?.tabs}
       </header>
       {/* Development aid only - never rendered in a build pointed at a real API. */}
       {!apiConfigured && (

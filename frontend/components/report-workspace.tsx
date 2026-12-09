@@ -279,28 +279,17 @@ export function ReportWorkspace({
     current.origin.focus();
   }
 
-  function openPriority(origin: HTMLButtonElement) {
-    if (priorityTarget.kind === "none") return;
-    const { finding, reset } = priorityTarget;
-    const id = finding.record.finding_id;
-    if (reset.filter !== undefined) setFilter(reset.filter);
-    if (reset.query !== undefined) setQuery(reset.query);
-    if (reset.nodeId === null) setNodeFilterId(null);
-    if (view === "stakeholder") setSelectedBriefId(id);
-    else {
-      setDetailPaneWidth(DEFAULT_DETAIL_PANE_WIDTH);
-      setSelectedId(id);
-    }
-    window.requestAnimationFrame(() => {
-      const target =
-        view === "stakeholder"
-          ? document
-              .getElementById(`brief-${id}`)
-              ?.querySelector<HTMLElement>("[data-finding-heading]")
-          : document.getElementById("finding-detail-heading");
-      moveFocus(target ?? null, origin);
-    });
-  }
+  // Start with the recommended first finding open in both readers, instead of
+  // asking the reader to press a button for it (step 8). A shared link that
+  // names a finding wins.
+  const priorityOpened = useRef(false);
+  useEffect(() => {
+    if (priorityOpened.current || sharedFinding || priorityTarget.kind !== "finding") return;
+    priorityOpened.current = true;
+    const id = priorityTarget.finding.record.finding_id;
+    setSelectedId(id);
+    setSelectedBriefId(id);
+  }, [priorityTarget, sharedFinding]);
 
   function selectFinding(findingId: string) {
     setDetailPaneWidth(DEFAULT_DETAIL_PANE_WIDTH);
@@ -588,15 +577,8 @@ export function ReportWorkspace({
   return (
     <>
       {renderHeader({
-        tabs,
         download: <DownloadMenu inDock onReport={downloadReport} onJson={exportLedger} />,
         onTop: (event) => moveFocus(document.getElementById("report-heading"), event.currentTarget),
-        onAsk: (event) =>
-          moveFocus(
-            document.querySelector<HTMLInputElement>("#question-input:not(:disabled)") ??
-              document.getElementById("questions-heading"),
-            event.currentTarget,
-          ),
       })}
       <main
         id="main-content"
@@ -633,7 +615,6 @@ export function ReportWorkspace({
                     Share link
                   </button>
                 )}
-                <DownloadMenu onReport={downloadReport} onJson={exportLedger} />
               </div>
             </header>
             {!canChange && (
@@ -673,16 +654,10 @@ export function ReportWorkspace({
               <p>{banner.confirmed} confirmed by a rule or independent check</p>
               <p>{banner.action.needed} with action proposed</p>
             </div>
-            {priorityTarget.kind === "finding" && (
-              <button
-                className="button primary"
-                type="button"
-                onClick={(event) => openPriority(event.currentTarget)}
-              >
-                Open recommended first action
-              </button>
-            )}
           </section>
+
+          {/* The reader switch sits in the page, centered and not sticky (step 8). */}
+          <div className="reader-switch-row">{tabs}</div>
 
           <div className="report-content findings-content">
             {view === "technical" ? (
@@ -803,7 +778,14 @@ export function ReportWorkspace({
                         const isOpen = selected.record.finding_id === id;
                         const assessment = selection.assessmentsByFindingId.get(id)!;
                         return (
-                          <li key={id}>
+                          <li
+                            key={id}
+                            data-urgent={
+                              assessment.severity === "critical" || assessment.severity === "high"
+                                ? ""
+                                : undefined
+                            }
+                          >
                             <button
                               type="button"
                               aria-current={isOpen}

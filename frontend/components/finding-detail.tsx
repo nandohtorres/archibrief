@@ -120,7 +120,8 @@ export function FindingDetail({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {record.citation.source_edition}
+                        {/* Some saved citations have no edition name; the link still needs text. */}
+                        {record.citation.source_edition || "AWS source document"}
                       </a>
                     </dd>
                   </div>

@@ -125,7 +125,12 @@ function BriefFinding({
           ? SOURCE_LABELS.notObservable
           : SOURCE_LABELS.technical;
   return (
-    <details open={open} id={`brief-${finding.record.finding_id}`} className="brief-row">
+    <details
+      open={open}
+      id={`brief-${finding.record.finding_id}`}
+      className="brief-row"
+      data-urgent={["critical", "high"].includes(severityWord(finding).key) ? "" : undefined}
+    >
       <summary
         onClick={(event) => {
           event.preventDefault();

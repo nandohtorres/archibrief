@@ -4634,3 +4634,191 @@ textarea::placeholder {
     overflow-wrap: anywhere;
   }
 }
+
+/* Step 8 polish (Fernando's review, 2026-12-09) ------------------------- */
+
+/* One thin sticky bar on every screen, with a soft shadow once the page
+   has moved (like the portfolio's top bar). */
+.site-header.redesign-site-header,
+.site-header.review-dock {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--redesign-space-2);
+  min-height: 56px;
+  padding-block: 0;
+  background: var(--bg);
+  transition: box-shadow 0.3s ease;
+}
+
+.site-header.is-scrolled {
+  box-shadow: 0 10px 20px -14px rgba(20, 20, 20, 0.35);
+}
+
+.review-dock .header-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--redesign-space-1);
+}
+
+.icon-button.dock-top {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.icon-button.dock-top:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* The reader switch: centered in the page, not sticky. */
+.reader-switch-row {
+  display: flex;
+  justify-content: center;
+  margin-block: var(--redesign-space-3) var(--redesign-space-2);
+}
+
+.reader-switch-row .report-view-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(9rem, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.reader-switch-row .report-view-switch button {
+  min-height: 40px;
+  padding-inline: var(--redesign-space-2);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.reader-switch-row .report-view-switch button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+
+/* Critical and high-risk rows read first: a red edge in both readers. */
+.finding-list li[data-urgent] > button,
+.brief-row[data-urgent] > summary {
+  box-shadow: inset 3px 0 0 var(--critical);
+}
+
+@media (max-width: 680px) {
+  .site-header.review-dock .header-controls {
+    gap: 4px;
+  }
+
+  .reader-switch-row .report-view-switch {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .icon-button.dock-top {
+    width: var(--redesign-phone-target);
+    height: var(--redesign-phone-target);
+  }
+}
+
+@media print {
+  .reader-switch-row,
+  .icon-button.dock-top {
+    display: none;
+  }
+}
+
+/* Review pages: the bar holds only New review, Download, theme and back to top. */
+.site-header.review-dock .site-nav {
+  display: none;
+}
+
+.site-header :is(.header-new-review, .download-menu > .button) {
+  min-height: 36px;
+  padding-block: 0;
+}
+
+/* Chat: one heading, one line, then the questions; the fine print folds away. */
+.questions-section .chat-about {
+  margin-top: var(--redesign-space-2);
+  font-size: var(--redesign-type-sm);
+  color: var(--text-muted);
+}
+
+.questions-section .chat-about > summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.questions-section .chat-about > :not(summary) {
+  margin-top: var(--redesign-space-1);
+}
+
+/* Workload context: centered heading and text, rules across the whole card. */
+.review-page .workload-context > :is(h2, p) {
+  margin-inline: auto;
+  text-align: center;
+}
+
+.review-page .workload-context .workload-values {
+  max-width: none;
+  margin-inline: calc(-1 * var(--redesign-space-3));
+  margin-block: var(--redesign-space-3) 0;
+}
+
+.review-page .workload-context .workload-values > div {
+  padding: var(--redesign-space-2) var(--redesign-space-3);
+}
+
+.review-page .workload-context .workload-values > div:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 680px) {
+  .review-page .workload-context .workload-values > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+.reader-switch-row .report-view-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.landing-example {
+  max-width: var(--redesign-width-reading);
+  margin-inline: auto;
+}
+
+/* Maps stay inside their card on every screen (undoes step 5's widening). */
+@media screen and (min-width: 1100px) {
+  .review-page [data-review-map],
+  .review-page .inline-finding-detail:not([data-resized]) [data-review-map] {
+    width: 100%;
+    margin-inline: 0;
+    inset-inline-start: 0;
+  }
+
+  .review-page :is(.overview-slot, .findings-content, .brief-row) {
+    overflow-x: clip;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { ArchitectureGraph } from "@/lib/architecture";
 import { assessmentFor } from "@/lib/assessment";
 import type { ReportFinding } from "@/lib/contracts";
@@ -30,6 +30,8 @@ interface LandingIntroProps {
 }
 
 export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: LandingIntroProps) {
+  // One example card with a reader switch, instead of two stacked cards (step 8).
+  const [reader, setReader] = useState<"engineer" | "stakeholder">("engineer");
   const { finding, graph } = example;
   const { record } = finding;
   const brief = briefCardFor(finding);
@@ -89,58 +91,78 @@ export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: La
           <h2 id="example-heading">One finding, two readers</h2>
           <p>An EC2 finding from the saved 2019 bank breach demo.</p>
         </div>
+        <div className="reader-switch-row">
+          <div className="report-view-switch" role="group" aria-label="Reader">
+            <button
+              type="button"
+              aria-pressed={reader === "engineer"}
+              onClick={() => setReader("engineer")}
+            >
+              Engineer
+            </button>
+            <button
+              type="button"
+              aria-pressed={reader === "stakeholder"}
+              onClick={() => setReader("stakeholder")}
+            >
+              Stakeholder
+            </button>
+          </div>
+        </div>
         <div className="landing-example" data-finding-id={record.finding_id}>
-          <article className="landing-example-card">
-            <span className="landing-label">Engineer</span>
-            <h3>{record.finding}</h3>
-            <div className="finding-tags">
-              <FindingAssessmentLabels assessment={assessmentFor(finding)} />
-            </div>
-            <dl className="landing-example-fields">
-              <div>
-                <dt>Risk and impact</dt>
-                <dd>{record.risk_impact}</dd>
+          {reader === "engineer" ? (
+            <article className="landing-example-card">
+              <span className="landing-label">Engineer</span>
+              <h3>{record.finding}</h3>
+              <div className="finding-tags">
+                <FindingAssessmentLabels assessment={assessmentFor(finding)} />
               </div>
-              <div>
-                <dt>Observed evidence</dt>
-                <dd>{record.evidence}</dd>
-              </div>
-              <div>
-                <dt>Recommendation</dt>
-                <dd>{record.recommendation}</dd>
-              </div>
-              <div>
-                <dt>Evidence confidence</dt>
-                <dd>{confidenceLabel(record.confidence)}</dd>
-              </div>
-            </dl>
-          </article>
-
-          <article className="landing-example-card">
-            <span className="landing-label">Stakeholder</span>
-            <h3>{cardTitle(brief)}</h3>
-            {risk.analogy && (
-              <div className="plain-terms">
-                <strong>In farm terms</strong>
-                <p>{risk.analogy}</p>
-              </div>
-            )}
-            <p>{risk.text}</p>
-            <dl className="landing-example-fields">
-              <div>
-                <dt>{approval.heading}</dt>
-                <dd>{approval.work}</dd>
-              </div>
-              <div>
-                <dt>Typical commitment</dt>
-                <dd>
-                  <strong>{approval.tier ? TIER_LABELS[approval.tier] : "Unclassified"}</strong>
-                  <p>{approval.explanation}</p>
-                  <small>{TIER_LEGEND}</small>
-                </dd>
-              </div>
-            </dl>
-          </article>
+              <dl className="landing-example-fields">
+                <div>
+                  <dt>Risk and impact</dt>
+                  <dd>{record.risk_impact}</dd>
+                </div>
+                <div>
+                  <dt>Observed evidence</dt>
+                  <dd>{record.evidence}</dd>
+                </div>
+                <div>
+                  <dt>Recommendation</dt>
+                  <dd>{record.recommendation}</dd>
+                </div>
+                <div>
+                  <dt>Evidence confidence</dt>
+                  <dd>{confidenceLabel(record.confidence)}</dd>
+                </div>
+              </dl>
+            </article>
+          ) : (
+            <article className="landing-example-card">
+              <span className="landing-label">Stakeholder</span>
+              <h3>{cardTitle(brief)}</h3>
+              {risk.analogy && (
+                <div className="plain-terms">
+                  <strong>In farm terms</strong>
+                  <p>{risk.analogy}</p>
+                </div>
+              )}
+              <p>{risk.text}</p>
+              <dl className="landing-example-fields">
+                <div>
+                  <dt>{approval.heading}</dt>
+                  <dd>{approval.work}</dd>
+                </div>
+                <div>
+                  <dt>Typical commitment</dt>
+                  <dd>
+                    <strong>{approval.tier ? TIER_LABELS[approval.tier] : "Unclassified"}</strong>
+                    <p>{approval.explanation}</p>
+                    <small>{TIER_LEGEND}</small>
+                  </dd>
+                </div>
+              </dl>
+            </article>
+          )}
           <a className="landing-demo-link" href={FEATURED_DEMO_HREF}>
             Open the saved bank demo →
           </a>
