@@ -5148,3 +5148,141 @@ textarea::placeholder {
 [data-review-map]:not([data-focus-map]) .architecture-node > strong {
   line-height: 1.2;
 }
+
+
+/* Round 2 polish (Fernando's live review, 2026-12-09) ------------------- */
+
+/* The top bar's background, rule and scroll shadow run the full window
+   width; only its contents stay on the 1040px content column. 100vw
+   overhang is clipped by html/body overflow-x: clip. */
+.site-header.redesign-site-header,
+.site-header.review-dock {
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.site-header.redesign-site-header::before,
+.site-header.review-dock::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  z-index: -1;
+  width: 100vw;
+  transform: translateX(-50%);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  transition: box-shadow 0.3s ease;
+}
+
+.site-header.is-scrolled::before {
+  box-shadow: 0 10px 20px -14px rgba(20, 20, 20, 0.35);
+}
+
+/* Submit: one card holds the heading, the demo shortcut and the form. */
+.submission-card {
+  padding: var(--redesign-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.submission-card .submission-form {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.submission-card .submission-demo-strip {
+  margin-bottom: var(--redesign-space-3);
+}
+
+/* One finding, two readers: the example card uses the content width and
+   splits into labelled tiles, so it reads at a glance on one screen. */
+.landing-example {
+  max-width: var(--redesign-width-content);
+}
+
+.landing-example-card {
+  display: grid;
+  gap: var(--redesign-space-3);
+}
+
+.landing-example-head h3 {
+  margin-bottom: var(--redesign-space-1);
+}
+
+.landing-example-card .landing-example-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--redesign-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.landing-example-fields > div {
+  min-width: 0;
+  padding: var(--redesign-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.landing-example-fields dt {
+  margin-bottom: var(--redesign-space-1);
+  color: var(--accent);
+  font: 700 var(--redesign-type-xs)/1.4 var(--redesign-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.landing-example-fields dd {
+  line-height: var(--redesign-leading-body);
+}
+
+.landing-example-fields .field-evidence dd {
+  font: var(--redesign-type-sm)/1.6 var(--redesign-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.landing-example-fields dd > * + * {
+  margin-top: var(--redesign-space-1);
+}
+
+.landing-example-fields small {
+  display: block;
+}
+
+.landing-example-risk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--redesign-space-2);
+  align-items: start;
+}
+
+.landing-example-risk > p {
+  margin: 0;
+  font-size: var(--redesign-type-lg);
+  line-height: var(--redesign-leading-body);
+}
+
+.landing-example-card .landing-example-risk .plain-terms {
+  margin: 0;
+}
+
+.landing-example-risk:not(:has(.plain-terms)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 680px) {
+  .submission-card {
+    padding: var(--redesign-space-2);
+  }
+
+  .landing-example-card .landing-example-fields,
+  .landing-example-risk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
