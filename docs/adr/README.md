@@ -1,6 +1,6 @@
 # ArchiBrief — Architecture Decision Records
 
-> **Status, 2026-12-03:** ADR-0062 (Stakeholder Brief) shipped in #67. ADR-0061's size and cost admission went live in #71. ADR-0063's verifier is built but switched off after its first live trial (#74). See [current status](../current-status.md).
+> **Status, 2026-12-09:** ADR-0062 (Stakeholder Brief) shipped in #67. ADR-0061's size and cost admission went live in #71. ADR-0063's verifier is built but switched off after its live trials (#73, #74). ADR-0064's redesign shipped in #88 and #89, with an amendment recording what changed from the plan. See [current status](../current-status.md).
 
 One short, atomic file per real decision — Context / Decision /
 Consequences / Status, following the standard ADR format (Michael
@@ -82,4 +82,4 @@ File names are `NNNN-title.md`; ADRs reference each other as `ADR-NNNN`.
 | [ADR-0061](0061-small-workload-accuracy-pilot.md) | Small-workload accuracy pilot: at most 50 resource declarations per root, counted before any paid call; unreadable modules give a labeled partial review; non-AWS resources counted as not analyzed; baseline against answer keys, then a bounded second AI pass that checks each finding | Admission implemented and live (#71, 2026-11-16); the second pass is ADR-0063 |
 | [ADR-0062](0062-stakeholder-brief.md) | Stakeholder Brief: severity-first rows with Risk / Work proposed / Helps prevent / Still exposed; farm analogies only for supported rule concerns; commitment tiers ($ Light, $$ Moderate, $$$ Major, Needs scoping) instead of prices; dollar amounts filtered from the view, chat answers and downloads (raw saved data kept); reviewer corrections beside the finding | Accepted (shipped 2026-11-16, PR #67), supersedes 0051 presentation |
 | [ADR-0063](0063-bounded-finding-verification.md) | Bounded independent verification of model findings; shared cost/time/output limits; citation integrity and semantic support; ships switched off | Built and switched off; first live trial failed validation (#74) |
-| [ADR-0064](0064-review-page-and-site-redesign.md) | Findings-first redesign with shared layout tokens, one architecture graph per review, and exact finding highlights | Proposed (direction accepted 2026-12-08) |
+| [ADR-0064](0064-review-page-and-site-redesign.md) | Findings-first redesign with shared layout tokens, one architecture graph per review, and exact finding highlights | Accepted (shipped 2026-12-09, PRs #88 and #89; amended 2026-12-09) |

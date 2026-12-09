@@ -1,6 +1,6 @@
 # ADR 0064: Review-Page and Site Redesign (Findings First, One Map, Shared Layout Rules)
 
-**Status:** Proposed (direction accepted 2026-12-08).
+**Status:** Accepted (shipped 2026-12-09 in PR #88, 60c9736; round-2 polish in PR #89, 3f48acf). The shipped design differs from the plan below in the ways listed under "Amendment (2026-12-09)".
 
 It extends ADR-0062: the Stakeholder Brief wording rules stay as they are.
 The everyday-comparison world (farm or hotel) is still **open** (see
@@ -119,6 +119,36 @@ The mockups, comparison and review history are in the redesign record (outside t
   6. Home, Submit and Loading.
   7. Release gates: downloads, print, shares, chat and themes.
   8. A later ADR for AI-picked comparisons, if ever.
+
+## Amendment (2026-12-09)
+
+The decision above is kept as written. What shipped differs from it as
+follows. Step 8 of PR #88 was a polish pass from Fernando's review, and PR
+#89 followed his first review of the live site.
+
+- **Top bar.** One thin, full-width sticky bar with only New review,
+  Download, the theme toggle and Back to top (on reviews). It replaces the
+  sticky dock in decision 3: the review name, the reader switch and Ask
+  questions are not in the bar.
+- **Reader switch.** It lives in the page, labelled "Read as", and heads the
+  findings list. It is not in the bar.
+- **Homepage example.** A single example card with an Engineer/Stakeholder
+  switch, using the content width, instead of side-by-side readers.
+- **Removed from the review page:** the "What we found" banner, the "Open
+  recommended first action" button and the Simple/Detailed toggle. Engineer
+  cards always show full detail. The priority finding opens on load
+  instead.
+- **Focused maps.** Each finding's map is contained in its card: a focused
+  view of the shared graph (VPC zone, folded security groups) with "Show
+  all N resources" to draw the full layout. The overview still never
+  follows the open finding.
+- **Attack-path arrows deferred.** The map does not draw routes between
+  resources. Arrows wait until the graph has typed edges, which needs its
+  own ADR and backend work.
+- **PR plan.** The eight steps shipped together in one PR (#88); step 8 was
+  polish, not AI-picked comparisons, which stay an open decision.
+  `docs/feature-map.md` is not on `master` yet (PR #84), so its redesign
+  entries are deferred to that PR.
 
 ## Open decisions
 
