@@ -5,6 +5,7 @@ import {
   NODE_WIDTH,
   isArchitectureGraph,
   layoutArchitecture,
+  reviewArchitectureLayout,
   type ArchitectureGraph,
 } from "../../frontend/lib/architecture";
 
@@ -15,6 +16,12 @@ function readJson(path: string): unknown {
 }
 
 const index = readJson("demos.json") as { demos: { id: string }[] };
+const placementBaseline = [
+  { id: "breach-pattern", edges: 14, links: 15, placed: 11, unplaced: 1, total: 12 },
+  { id: "medicare-platform", edges: 1, links: 10, placed: 7, unplaced: 2, total: 9 },
+  { id: "fec-database", edges: 18, links: 24, placed: 12, unplaced: 2, total: 14 },
+];
+const bankChainId = "d4831d89-2615-442e-bf98-81d30627e116";
 
 function graph(overrides: Partial<ArchitectureGraph> = {}): ArchitectureGraph {
   return {
@@ -61,25 +68,46 @@ function graph(overrides: Partial<ArchitectureGraph> = {}): ArchitectureGraph {
 }
 
 describe("architecture graph (lib/architecture.ts)", () => {
-  it("ships a valid graph for every demo, matching its report", () => {
-    for (const { id } of index.demos) {
+  it("has a placement baseline for every shipped demo", () => {
+    expect(placementBaseline.map(({ id }) => id).sort()).toEqual(index.demos.map(({ id }) => id).sort());
+  });
+
+  for (const { id, edges, links, placed, unplaced, total } of placementBaseline) {
+    it(`locks graph links and finding placement for ${id}`, () => {
       const shipped = readJson(`architecture/${id}.json`);
       const report = readJson(`reports/${id}.json`) as {
         review_id: string;
         findings: { record: { finding_id: string } }[];
       };
       expect(isArchitectureGraph(shipped)).toBe(true);
-      const built = shipped as ArchitectureGraph;
+      const built = shipped as ArchitectureGraph & { unplaced_scopes: Record<string, string> };
       expect(built.review_id).toBe(report.review_id);
-      const ids = new Set(report.findings.map((f) => f.record.finding_id));
-      const placed = [
-        ...built.nodes.flatMap((n) => n.findings),
-        ...built.account_findings,
-      ];
-      // Every finding is either on a resource or listed as account-wide.
-      for (const findingId of ids) expect(placed).toContain(findingId);
-      for (const findingId of placed) expect(ids.has(findingId)).toBe(true);
-    }
+      const ids = report.findings.map(({ record }) => record.finding_id);
+      const nodeLinks = built.nodes.flatMap((node) => node.findings);
+      const placedIds = new Set(nodeLinks);
+      const unplacedIds = ids.filter((findingId) => !placedIds.has(findingId));
+      expect(ids).toHaveLength(total);
+      expect(new Set(ids).size).toBe(total);
+      expect(built.edges).toHaveLength(edges);
+      expect(nodeLinks).toHaveLength(links);
+      expect(placedIds.size).toBe(placed);
+      expect(unplacedIds).toHaveLength(unplaced);
+      expect(new Set([...placedIds, ...unplacedIds])).toEqual(new Set(ids));
+      // The v1 graph's legacy field also holds unplaced findings of unknown scope.
+      expect([...built.account_findings].sort()).toEqual([...unplacedIds].sort());
+      expect(Object.keys(built.unplaced_scopes).sort()).toEqual([...unplacedIds].sort());
+      for (const node of built.nodes) {
+        expect(new Set(node.findings).size).toBe(node.findings.length);
+      }
+    });
+  }
+
+  it("attaches the bank demo's attack-chain finding only to the EC2 proxy", () => {
+    const built = readJson("architecture/breach-pattern.json") as ArchitectureGraph;
+    expect(built.nodes.filter(({ findings }) => findings.includes(bankChainId))).toEqual([
+      expect.objectContaining({ id: "aws_instance.ec2-vulnerable-proxy-server", type: "aws_instance" }),
+    ]);
+    expect(built.account_findings).not.toContain(bankChainId);
   });
 
   it("rejects malformed graphs", () => {
@@ -123,5 +151,15 @@ describe("architecture graph (lib/architecture.ts)", () => {
     expect(layout.edges).toHaveLength(2);
     for (const edge of layout.edges)
       expect(edge.path).toMatch(/^M [\d.]+ [\d.]+ C /);
+  });
+
+  it("reuses a layout across report drawings and updates it for a replacement graph", () => {
+    const snapshot = graph();
+    const overview = reviewArchitectureLayout(snapshot);
+    expect(reviewArchitectureLayout(snapshot)).toBe(overview);
+    expect(reviewArchitectureLayout({ ...snapshot, edges: [] }).edges).toEqual(
+      [],
+    );
+    expect(reviewArchitectureLayout(snapshot)).toBe(overview);
   });
 });

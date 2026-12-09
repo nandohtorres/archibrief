@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchDemoIndex, type DemoEntry } from "@/lib/demos";
+import { FEATURED_DEMO_HREF, fetchDemoIndex, type DemoEntry } from "@/lib/demos";
 
 interface DemoCardsProps {
   // The demo being opened, if any; its card shows a loading label.
@@ -33,11 +33,10 @@ export function DemoCards({ openingId, onOpen, variant = "compact" }: DemoCardsP
     };
   }, []);
 
-  if (loadFailed || demos.length === 0) return null;
-
   if (variant === "landing") {
+    if (loadFailed || demos.length === 0) return null;
     return (
-      <div className="landing-samples">
+      <div className="landing-demo-list">
         {demos.map((demo) => (
           <article key={demo.id} className="landing-sample available">
             <div className="landing-tags">
@@ -50,9 +49,9 @@ export function DemoCards({ openingId, onOpen, variant = "compact" }: DemoCardsP
             </div>
             <h3>{demo.title}</h3>
             <p>{demo.shows ?? demo.subtitle}</p>
-            <span className="landing-stack">
-              {demo.source} · {demo.license}
-            </span>
+            <p className="landing-stack">
+              <a href={demo.sourceUrl}>Source: {demo.source}</a> · {demo.license}
+            </p>
             <button
               className="landing-card-cta"
               type="button"
@@ -69,51 +68,49 @@ export function DemoCards({ openingId, onOpen, variant = "compact" }: DemoCardsP
     );
   }
 
-  // The submission form's strip: kept small so it reads as a side door,
-  // with the divider into the form's own fields.
   return (
-    <>
-      <section className="demo-strip" aria-labelledby="demo-strip-heading">
-        <div className="demo-strip-header">
-          <h3 id="demo-strip-heading">No Terraform? Open a finished example</h3>
-        </div>
-        <div className="demo-strip-grid">
-          {demos.map((demo) => {
-            const label = demo.shortTitle ?? demo.title;
-            return (
-              <button
-                key={demo.id}
-                type="button"
-                className="demo-strip-button"
-                disabled={openingId !== null}
-                aria-label={`${label}: open the full report`}
-                onClick={() => onOpen(demo)}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+    <section className="demo-strip submission-demo-strip" aria-label="Finished demo reviews">
+      <p>
+        No Terraform handy? <a href={FEATURED_DEMO_HREF}>Open a finished demo</a>
+      </p>
+      {!loadFailed && demos.length > 0 && (
+        <details>
+          <summary>Browse all demos</summary>
+          <div className="demo-strip-grid">
+            {demos.map((demo) => {
+              const label = demo.shortTitle ?? demo.title;
+              return (
+                <button
+                  key={demo.id}
+                  type="button"
+                  className="demo-strip-button"
+                  disabled={openingId !== null}
+                  aria-label={`${label}: open the full report`}
+                  onClick={() => onOpen(demo)}
                 >
-                  <path d="M14 3h7v7" />
-                  <path d="M10 14 21 3" />
-                  <path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
-                </svg>
-                <span>
-                  <strong>{openingId === demo.id ? "Opening…" : label}</strong>
-                  <small>{demo.tag ?? demo.subtitle}</small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <div className="form-divider" role="separator">
-        <span>or submit your own</span>
-      </div>
-    </>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 3h7v7" />
+                    <path d="M10 14 21 3" />
+                    <path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
+                  </svg>
+                  <span>
+                    <strong>{openingId === demo.id ? "Opening…" : label}</strong>
+                    <small>{demo.tag ?? demo.subtitle}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </details>
+      )}
+    </section>
   );
 }

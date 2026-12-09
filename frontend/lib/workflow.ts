@@ -1,39 +1,12 @@
-import type { FindingType, ReportFinding } from "./contracts";
-import { assessmentFor, compareAssessments } from "./assessment";
+import type { FindingType } from "./contracts";
 
-export type AppScreen = "submission" | "preflight" | "progress" | "report" | "failure";
+export type AppScreen =
+  "submission" | "preflight" | "progress" | "report" | "failure" | "demo-missing";
 // Where the report on screen came from: the public sample (GET /demo),
 // a real review the admin ran, or the bundled fixture in a build with no
 // API configured. Drives labels and whether paid actions are offered.
 // "demo": a saved review of real public Terraform (lib/demos.ts).
 export type ReportSource = "sample" | "demo" | "live" | "fixture";
-export type FindingFilter =
-  "all" | "needed" | "none" | "unknown" | "critical" | "high" | "medium" | "low";
-export type FindingSort = "priority" | "confidence" | "title";
-
-export function filterAndSortFindings(
-  findings: ReportFinding[],
-  query: string,
-  filter: FindingFilter,
-  sort: FindingSort,
-): ReportFinding[] {
-  const normalizedQuery = query.trim().toLowerCase();
-  return findings
-    .filter((finding) => {
-      const { record } = finding;
-      const assessment = assessmentFor(finding);
-      const matchesFilter =
-        filter === "all" || assessment.action === filter || assessment.severity === filter;
-      const haystack = `${record.finding} ${record.category} ${record.type}`.toLowerCase();
-      return matchesFilter && haystack.includes(normalizedQuery);
-    })
-    .sort((left, right) => {
-      if (sort === "confidence") return right.record.confidence - left.record.confidence;
-      if (sort === "title") return left.record.finding.localeCompare(right.record.finding);
-      return compareAssessments(left, right);
-    });
-}
-
 export function makeIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `review-${Date.now()}-${Math.random().toString(16).slice(2)}`;

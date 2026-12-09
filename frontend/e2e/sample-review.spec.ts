@@ -1,11 +1,11 @@
-// The public "See a real review" path against GET /demo.
+// The public "See a demo review" path against GET /demo.
 // Network is mocked (page.route) like the rest of the live-build suite;
 // GET /demo is free in production, but CI must not depend on AWS.
 import { expect, test } from "@playwright/test";
 import { LIVE_URL } from "../playwright.config";
 import { fixtureReport } from "../lib/fixtures";
 
-// "See a real review" now opens the featured demo from static files; these
+// "See a demo review" now opens the featured demo from static files; these
 // tests cover the GET /demo sample it falls back to, so the demo index is
 // made unavailable first.
 test.beforeEach(async ({ page }) => {
@@ -28,7 +28,7 @@ test.describe("fallback sample review from GET /demo (mocked network)", () => {
     });
 
     await page.goto(LIVE_URL);
-    await page.getByRole("button", { name: "See a real review" }).first().click();
+    await page.getByRole("link", { name: "See a demo review" }).first().click();
 
     await expect(page.locator("#report-heading")).toHaveText("streaming-platform");
     await expect(page.getByText("Sample review · hypothetical workload")).toBeVisible();
@@ -54,7 +54,7 @@ test.describe("fallback sample review from GET /demo (mocked network)", () => {
     );
 
     await page.goto(LIVE_URL);
-    await page.getByRole("button", { name: "See a real review" }).first().click();
+    await page.getByRole("link", { name: "See a demo review" }).first().click();
 
     await expect(page.getByText(/sample review could not be loaded right now/)).toBeVisible();
     await expect(page.getByText("boom")).toHaveCount(0);

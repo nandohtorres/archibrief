@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { LIVE_URL } from "../playwright.config";
 import { fixtureReport } from "../lib/fixtures";
+import { findContrastFailures } from "./support/contrast";
 
 for (const theme of ["light", "dark"]) {
   test(`unverified claims stay separate and closed in ${theme} mode`, async ({ page }) => {
@@ -38,6 +39,7 @@ for (const theme of ["light", "dark"]) {
     await expect(section).toContainText("Recommendation withheld");
     await expect(section.getByRole("button")).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText("WITHHELD_FIX");
+    expect(await findContrastFailures(page)).toEqual([]);
     await page.getByRole("tab", { name: /^Stakeholder/ }).click();
     await expect(page.locator("#stakeholder-panel")).not.toContainText(
       "Unconfirmed database claim",

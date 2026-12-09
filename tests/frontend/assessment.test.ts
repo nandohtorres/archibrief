@@ -3,7 +3,7 @@ import {
   assessmentFor,
   compareAssessments,
 } from "../../frontend/lib/assessment";
-import { filterAndSortFindings } from "../../frontend/lib/workflow";
+import { filterAndSortFindings } from "../../frontend/lib/review-selection";
 import type { ReportFinding } from "../../frontend/lib/contracts";
 
 const base = fixtureReport.findings[0];

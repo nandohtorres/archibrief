@@ -27,6 +27,8 @@ test.describe("demo reviews from saved files", () => {
   test("corrections accompany saved answers and both downloads", async ({ page }) => {
     await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
     await expect(page.locator("#report-heading")).toBeVisible();
+    // Step 8: the fine print sits in the collapsed "About these answers".
+    await page.locator("#ask-review details.chat-about > summary").click();
     await expect(
       page.getByRole("complementary", { name: "Saved answer corrections" }),
     ).toBeVisible();
@@ -63,7 +65,8 @@ test.describe("demo reviews from saved files", () => {
     });
 
     await page.goto(LIVE_URL);
-    const strip = page.getByRole("region", { name: "No Terraform? Open a finished example" });
+    const strip = page.getByRole("region", { name: "Finished demo reviews" });
+    await strip.getByText("Browse all demos", { exact: true }).click();
     await expect(strip.getByRole("button")).toHaveCount(3);
     await strip.getByRole("button", { name: "FEC databases: open the full report" }).click();
 
@@ -106,25 +109,27 @@ test.describe("demo reviews from saved files", () => {
     await expect(page.getByText(/SSRF-to-S3 attack chain/).first()).toBeVisible();
 
     // Going deeper on a saved demo starts nothing.
-    await page.getByRole("tab", { name: /Evidence Dashboard|Technical/ }).click();
+    await page.getByRole("tab", { name: "Engineer" }).click();
     await page.getByRole("button", { name: "Go deeper" }).first().click();
     await expect(page.getByText(/part of the saved demo review/)).toBeVisible();
 
     expect(apiCalls).toEqual([]);
   });
 
-  test("the landing page's main button opens the featured real demo", async ({ page }) => {
+  test("the landing page's demo link opens the featured real demo", async ({ page }) => {
     const apiCalls: string[] = [];
     await page.route("**/mock-api/**", async (route) => {
       apiCalls.push(route.request().url());
       await route.fulfill({ status: 500, body: "" });
     });
     await page.goto(LIVE_URL);
-    await page.getByRole("button", { name: "See a real review" }).first().click();
+    await page.getByRole("link", { name: "See a demo review" }).first().click();
     await expect(page.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
     await page.getByRole("tab", { name: /^Stakeholder/ }).click();
     await expect(
-      page.getByRole("heading", { name: "Stakeholder Brief", exact: true }),
+      page
+        .getByRole("tabpanel", { name: "Stakeholder" })
+        .getByRole("heading", { name: "Findings", exact: true }),
     ).toBeVisible();
     expect(apiCalls).toEqual([]);
   });
@@ -157,8 +162,10 @@ test.describe("demo reviews from saved files", () => {
       "No aws_cloudtrail resource",
     );
 
-    // From a finding back to the diagram.
-    await page.getByRole("button", { name: "Show on architecture" }).click();
+    // The card has its own map and keeps the overview's resource filter.
+    await expect(page.getByRole("region", { name: "Location of this finding" })).toContainText(
+      "s3 bucket cg-cardholder-data-bucket",
+    );
     await expect(bucket).toHaveAttribute("aria-pressed", "true");
   });
 });

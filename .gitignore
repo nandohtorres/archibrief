@@ -51,6 +51,7 @@ out-live/
 playwright-report/
 frontend/e2e-build-logs/
 test-results/
+docs/screenshots/local/
 
 # Secrets / local config
 # Every .env variant (.env.production, .env.test, ...) except committed examples.

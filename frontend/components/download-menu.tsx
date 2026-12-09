@@ -5,11 +5,12 @@ import { useEffect, useId, useRef, useState } from "react";
 interface DownloadMenuProps {
   onReport: () => void;
   onJson: () => void;
+  inDock?: boolean;
 }
 
 // One "Download" button that opens the two download choices. Closes on a
 // choice, Escape, or a click outside it.
-export function DownloadMenu({ onReport, onJson }: DownloadMenuProps) {
+export function DownloadMenu({ onReport, onJson, inDock = false }: DownloadMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -36,20 +37,45 @@ export function DownloadMenu({ onReport, onJson }: DownloadMenuProps) {
 
   function choose(action: () => void) {
     setOpen(false);
+    toggleRef.current?.focus();
     action();
   }
 
   return (
-    <div className="download-menu" ref={rootRef}>
+    <div
+      className="download-menu"
+      ref={rootRef}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={toggleRef}
-        className="button primary"
+        className={inDock ? "button secondary dock-download" : "button primary"}
         type="button"
+        aria-label={inDock ? "Download" : undefined}
+        title={inDock ? "Download" : undefined}
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((value) => !value)}
       >
-        Download <span aria-hidden="true">▾</span>
+        {inDock ? (
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
+        ) : (
+          <>
+            Download <span aria-hidden="true">▾</span>
+          </>
+        )}
       </button>
       <div id={listId} className="download-menu-list" hidden={!open}>
         <button type="button" onClick={() => choose(onReport)}>

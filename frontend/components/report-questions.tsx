@@ -249,51 +249,20 @@ export function ReportQuestions({
     >
       <div className="section-heading-row">
         <div>
-          <span className="section-kicker">After the report</span>
-          <h2 id="questions-heading">Ask ArchiBrief about this review</h2>
-          <p>
-            Every answer cites this review&apos;s findings or AWS guidance, or says it can&apos;t
-            tell.
-          </p>
-          <p className="chat-model-note">Powered by Claude Sonnet 4.6 on Amazon Bedrock.</p>
+          <span className="section-kicker">Chat</span>
+          <h2 id="questions-heading" tabIndex={-1}>
+            Ask about this architecture
+          </h2>
+          <p>Answers come from this review&apos;s findings and AWS guidance.</p>
         </div>
         <span className="concept-label">
           {mode === "live"
             ? "Cited answers"
             : mode === "sample"
-              ? "Sample answers"
+              ? "Example answers"
               : "Offline preview"}
         </span>
       </div>
-
-      <div className="grounding-note">
-        <span aria-hidden="true">✓</span>
-        <p>
-          <strong>Bound to this report snapshot</strong>
-          Answers use the workload brief, the findings and their evidence, the resource settings and
-          AWS Well-Architected guidance. They can&apos;t see live AWS and never change the report.
-          Saved answers retain the evidence available when they were written; they are not
-          regenerated when deeper findings are added.
-        </p>
-      </div>
-
-      {mode === "sample" && reviewerNotes.length > 0 && (
-        <aside className="reviewer-note" aria-label="Saved answer corrections">
-          <strong>Saved answers may repeat errors in the original report.</strong>
-          <p>
-            These answers have not been regenerated after the hand review. Read the corrections
-            alongside them; cited text is not necessarily correct.
-          </p>
-          <details>
-            <summary>Review corrections for this demo</summary>
-            {reviewerNotes.map((note) => (
-              <p key={note.findingId}>
-                <strong>{note.verdict}:</strong> {note.note}
-              </p>
-            ))}
-          </details>
-        </aside>
-      )}
 
       {mode === "live" && !readOnly && suggested.length > 0 && (
         <div className="suggested-prompts" aria-label="Suggested questions">
@@ -437,10 +406,46 @@ export function ReportQuestions({
           </p>
         )}
       </div>
+      {/* The fine print, kept but folded away so the chat reads as a chat (step 8). */}
+      <details className="chat-about">
+        <summary>About these answers</summary>
+        <p className="chat-model-note">Powered by Claude Sonnet 4.6 on Amazon Bedrock.</p>
+        <div className="grounding-note">
+          <span aria-hidden="true">✓</span>
+          <p>
+            <strong>Bound to this report snapshot</strong>
+            Answers use the workload brief, the findings and their evidence, the resource settings
+            and AWS Well-Architected guidance. They can&apos;t see live AWS and never change the
+            report. Check the citations against AWS guidance. Saved answers retain the evidence
+            available when they were written; they are not regenerated when deeper findings are
+            added.
+          </p>
+        </div>
+
+        {mode === "sample" && reviewerNotes.length > 0 && (
+          <aside className="reviewer-note" aria-label="Saved answer corrections">
+            <strong>Saved answers may repeat errors in the original report.</strong>
+            <p>
+              These answers have not been regenerated after the hand review. Read the corrections
+              alongside them; cited text is not necessarily correct.
+            </p>
+            <details>
+              <summary>Review corrections for this demo</summary>
+              {reviewerNotes.map((note) => (
+                <p key={note.findingId}>
+                  <strong>{note.verdict}:</strong> {note.note}
+                </p>
+              ))}
+            </details>
+          </aside>
+        )}
+      </details>
       <p className="chat-disclaimer">
         {mode === "fixture"
           ? "Static interaction preview: no model is called and no conversation is stored."
-          : "AI-generated from this review snapshot. Cited answers, not certification. Suggested questions are free; questions you type use this review's allowance. Conversations are kept for 7 days."}
+          : mode === "sample"
+            ? "Saved example answers are available to read without starting a new conversation."
+            : "AI-generated from this review snapshot. Cited answers, not certification. Suggested questions are free; questions you type use this review's allowance. Conversations are kept for 7 days."}
       </p>
     </section>
   );

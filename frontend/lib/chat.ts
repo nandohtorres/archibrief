@@ -1,7 +1,7 @@
 import { publicUnverified, UNVERIFIED_NOTE, checkTally } from "./unverified";
 import type { ChatCitation, ChatTurn, ReportFinding, ReviewReport } from "./contracts";
 import type { DemoEntry, ReviewerNote } from "./demos";
-import { evidenceLabel, notesForTurn, reportSnapshotLabel } from "./report-review";
+import { evidenceLabel, notesForTurn, reportSnapshotLabel, reportSummary } from "./report-review";
 import {
   EVIDENCE_STATE_LABELS,
   MONEY_NOTE,
@@ -18,7 +18,7 @@ import {
 } from "./stakeholder-brief";
 import { QUOTE_OMITTED_NOTE } from "./money-policy";
 import { publicRecord, publicTurn } from "./public-projection";
-import { assessmentFor, assessmentLabel } from "./assessment";
+import { actionLabels, assessmentFor, riskAssessmentLabel } from "./assessment";
 import {
   declarationScopeMessage,
   independentCheckLabel,
@@ -195,7 +195,7 @@ function answerHtml(turn: ChatTurn): string {
 function sectionHtml(title: string, value: unknown, note: string, failed = false): string {
   const items = publicUnverified(value);
   if (!items.length && !failed) return "";
-  return `<section><h2>${escapeHtml(title)}</h2><p>${escapeHtml(note)}</p>${failed ? "<p>The AI analysis failed or timed out, or could not start.</p>" : ""}${items.map((item) => `<article><h3>${escapeHtml(item.finding)}</h3><p>${escapeHtml(item.resource)}</p><p>${escapeHtml(checkTally(item))}</p><p>${escapeHtml(item.reason)}</p><p>${escapeHtml(item.evidence)}</p>${item.submitted_quote ? `<p>Submitted quote (not confirmed): ${escapeHtml(item.submitted_quote)}</p>` : ""}${(item.supporting_evidence ?? []).map((ref) => `<blockquote>Cited supporting ${escapeHtml(ref.kind)}${ref.truncated ? " (excerpt)" : ""}: ${escapeHtml(ref.text)}</blockquote>`).join("")}${(item.contradicting_evidence ?? []).map((ref) => `<blockquote>Contradicting ${escapeHtml(ref.kind)}${ref.truncated ? " (excerpt)" : ""}: ${escapeHtml(ref.text)}</blockquote>`).join("")}<p>Recommendation withheld.</p></article>`).join("")}</section>`;
+  return `<section><h3>${escapeHtml(title)}</h3><p>${escapeHtml(note)}</p>${failed ? "<p>The AI analysis failed or timed out, or could not start.</p>" : ""}${items.map((item) => `<article><h4>${escapeHtml(item.finding)}</h4><p>${escapeHtml(item.resource)}</p><p>${escapeHtml(checkTally(item))}</p><p>${escapeHtml(item.reason)}</p><p>${escapeHtml(item.evidence)}</p>${item.submitted_quote ? `<p>Submitted quote (not confirmed): ${escapeHtml(item.submitted_quote)}</p>` : ""}${(item.supporting_evidence ?? []).map((ref) => `<blockquote>Cited supporting ${escapeHtml(ref.kind)}${ref.truncated ? " (excerpt)" : ""}: ${escapeHtml(ref.text)}</blockquote>`).join("")}${(item.contradicting_evidence ?? []).map((ref) => `<blockquote>Contradicting ${escapeHtml(ref.kind)}${ref.truncated ? " (excerpt)" : ""}: ${escapeHtml(ref.text)}</blockquote>`).join("")}<p>Recommendation withheld.</p></article>`).join("")}</section>`;
 }
 
 // One self-contained HTML file: inline CSS, no scripts, print-friendly
@@ -208,16 +208,30 @@ export function buildReportHtml(
   demo?: DemoEntry | null,
 ): string {
   const notes = demo?.reviewerNotes ?? [];
+  const claims = [
+    sectionHtml(
+      "Unable to verify",
+      report.unverified_findings,
+      UNVERIFIED_NOTE,
+      !!report.analysis_quality?.reason_codes.includes("model_unavailable"),
+    ),
+    sectionHtml(
+      "Disproved",
+      report.disproved_findings,
+      "These claims are contradicted by the supplied facts or guidance and are excluded from findings totals, the brief and chat grounding.",
+    ),
+  ].join("");
   const findings = report.findings
     .map((finding) => {
       const { record, changed } = publicRecord(finding.record);
+      const { severity, action, source } = assessmentFor(finding);
       const moneyRemoved = changed.some((field) => !field.startsWith("plain."));
       const quoteOmitted = changed.includes("citation.exact_text_span (omitted)");
       return `
     <article class="finding">
       <h3>${escapeHtml(record.finding)}</h3>
       ${independentCheckLabel(finding) ? `<p>${escapeHtml(independentCheckLabel(finding))}</p>` : ""}
-      <p class="meta">${escapeHtml(assessmentLabel(finding))} · assessment source: ${escapeHtml(assessmentFor(finding).source)}</p>
+      <p class="meta finding-assessment">Risk: ${escapeHtml(riskAssessmentLabel(severity))} · Action: ${escapeHtml(actionLabels[action])} · assessment source: ${escapeHtml(source)}</p>
       <p class="meta">${escapeHtml(evidenceLabel(record.type))} · ${escapeHtml(record.category)} · ${escapeHtml(record.type)} · evidence confidence ${Math.round(record.confidence * 100)}% (heuristic, not correctness probability)</p>
       ${notes
         .filter((note) => note.findingId === record.finding_id)
@@ -298,6 +312,13 @@ export function buildReportHtml(
 <h1>${escapeHtml(title)}</h1>
 <p class="meta">${escapeHtml(report.terraform_repo_ref)} · ${escapeHtml(report.created_at)} · review ${escapeHtml(report.review_id)}</p>
 <p class="meta">${escapeHtml(reportSnapshotLabel(report.findings))}</p>
+<h2>Report summary</h2>
+<ul>${Object.entries(reportSummary(report.findings, report.cost_estimate_tier))
+    .map(
+      ([label, value]) =>
+        `<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(String(value))}</li>`,
+    )
+    .join("")}</ul>
 <h2>Analysis quality</h2><p>${escapeHtml(qualityMessage(report.analysis_quality))}</p>
 <h2>Review coverage</h2><p>${escapeHtml(declarationScopeMessage(report.review_scope))}</p>
 <p>${escapeHtml(briefCoverage(report).headline)}</p>
@@ -312,8 +333,7 @@ ${report.findings.some(({ record }) => record.parent_finding_id) && !report.repo
 <h2>Findings (${report.findings.length})</h2>
 <p class="meta">Each finding has its technical record and its Stakeholder Brief explanation. Commitment labels (${escapeHtml(Object.values(TIER_LABELS).join(", "))}): ${escapeHtml(TIER_LEGEND)} ${escapeHtml(SAFETY_SENTENCE)} No cost estimates are published.</p>
 ${findings}
-${sectionHtml("Unable to verify", report.unverified_findings, UNVERIFIED_NOTE, !!report.analysis_quality?.reason_codes.includes("model_unavailable"))}
-${sectionHtml("Disproved", report.disproved_findings, "These claims are contradicted by the supplied facts or guidance and are excluded from findings totals, the brief and chat grounding.")}
+${claims ? `<h2>Claims that didn't pass a check</h2>${claims}` : ""}
 <h2>Conversation</h2>
 ${conversation}
 <footer>

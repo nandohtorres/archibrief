@@ -1,11 +1,11 @@
 import { fixtureReport } from "../../frontend/lib/fixtures";
+import { filterAndSortFindings } from "../../frontend/lib/review-selection";
 import {
   REVIEW_DEADLINE_MS,
   citationGap,
   confidenceLabel,
   defaultReportName,
   failureMessageFor,
-  filterAndSortFindings,
   formatFindingId,
 } from "../../frontend/lib/workflow";
 

@@ -1,3 +1,5 @@
+import type { ReviewPresentation } from "./report-location";
+
 // A review's capabilities stay in this browser (localStorage, falling back
 // to this tab's sessionStorage) until the review expires, and never go into
 // a URL. That is what lets a visitor reopen their recent reviews later.
@@ -159,7 +161,11 @@ export function canChangeReview(reviewId: string): boolean {
 
 // A read-only link for sharing: the read key and its expiry travel in the
 // URL fragment, which browsers never send to a server.
-export function shareLink(reviewId: string, base: string): string | null {
+export function shareLink(
+  reviewId: string,
+  base: string,
+  presentation?: ReviewPresentation,
+): string | null {
   const raw = storedAccess(reviewId);
   if (!raw || !reviewAccessHeaders(reviewId)["x-review-read-token"]) return null;
   try {
@@ -167,6 +173,8 @@ export function shareLink(reviewId: string, base: string): string | null {
     const url = new URL(base);
     url.search = "";
     url.searchParams.set("review", reviewId);
+    if (presentation?.view === "stakeholder") url.searchParams.set("view", presentation.view);
+    if (presentation?.findingId) url.searchParams.set("finding", presentation.findingId);
     url.hash = new URLSearchParams({
       access: value.readToken,
       expires: String(value.expiresAt),

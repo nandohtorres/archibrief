@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppHeader, BrandEmblem } from "./app-header";
+import { AppHeader, BrandEmblem, type ReviewDockControls } from "./app-header";
 import { DemoCards } from "./demo-cards";
-import { FailurePanel } from "./state-panel";
-import { LandingClosing, LandingIntro } from "./landing-intro";
+import { DemoNotFoundPanel, FailurePanel } from "./state-panel";
+import { LandingClosing, LandingIntro, type LandingExample } from "./landing-intro";
 import { LiveProgressStep } from "./live-progress-step";
 import { PreflightStep } from "./preflight-step";
 import { ReportWorkspace } from "./report-workspace";
@@ -66,7 +66,7 @@ const emptySubmission: SubmissionValues = {
   archiveFile: null,
 };
 
-export function ArchiBriefApp() {
+export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExample }) {
   const [screen, setScreen] = useState<AppScreen>("submission");
   // The <html> attribute (set before paint in app/layout.tsx) is the source
   // of truth; state mirrors it so the toggle shows the right label.
@@ -81,7 +81,6 @@ export function ArchiBriefApp() {
   const [liveReviewId, setLiveReviewId] = useState<string | null>(null);
   const [recent, setRecent] = useState<RecentReview[]>([]);
   const [liveCurrentStage, setLiveCurrentStage] = useState<string | null>(null);
-  const [liveElapsedSeconds, setLiveElapsedSeconds] = useState(0);
   // The diagram the backend saved before the model ran, shown while waiting.
   const [liveArchitecture, setLiveArchitecture] = useState<ArchitectureGraph | null>(null);
   const [report, setReport] = useState<ReviewReport>(fixtureReport);
@@ -154,7 +153,8 @@ export function ArchiBriefApp() {
         const result = await fetchReview(liveReviewId);
         if (cancelled) return;
         failures = 0;
-        setLiveCurrentStage((result as ReviewStatusPointer).currentStage ?? null);
+        const reportedStage = (result as ReviewStatusPointer).currentStage;
+        if (reportedStage) setLiveCurrentStage(reportedStage);
         const preview = (result as ReviewStatusPointer).architecture;
         if (isArchitectureGraph(preview)) setLiveArchitecture(preview);
         if (result.status === "complete") {
@@ -204,22 +204,17 @@ export function ArchiBriefApp() {
           return;
         }
         setFailureMessage(
-          error instanceof ApiRequestError && (error.status === 403 || error.status === 404)
+          error instanceof ApiRequestError &&
+            (error.status === 403 || error.status === 404 || error.status === 410)
             ? "This review is unavailable or your access has expired. Returning does not start another review."
             : "Could not retrieve review status. The review may still be running. Retry to check the same review without submitting again.",
         );
         setScreen("failure");
       }
     };
-    setLiveElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
-    const elapsedTimer = window.setInterval(
-      () => setLiveElapsedSeconds((seconds) => seconds + 1),
-      1000,
-    );
     const firstPoll = window.setTimeout(poll, 1500);
     return () => {
       cancelled = true;
-      window.clearInterval(elapsedTimer);
       window.clearTimeout(firstPoll);
       window.clearTimeout(nextPoll);
     };
@@ -327,7 +322,10 @@ export function ArchiBriefApp() {
     demoNavigation.current += 1;
     setDemoLocation(null);
     if (screen === "submission") {
-      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document
+        .getElementById(id)
+        ?.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth" });
       return;
     }
     setRecent(recentReviews());
@@ -336,10 +334,34 @@ export function ArchiBriefApp() {
   }
 
   useEffect(() => {
-    if (pendingSection && screen === "submission") {
-      document.getElementById(pendingSection)?.scrollIntoView();
+    if (!pendingSection || screen !== "submission") return;
+    const target = document.getElementById(pendingSection);
+    if (!target) {
       setPendingSection(null);
+      return;
     }
+    target.scrollIntoView();
+    // The home page fills in sections (demos, the map) after it mounts, which
+    // moves the target down. Keep it in view while the page settles, unless
+    // the visitor scrolls first.
+    const observer = new ResizeObserver(() => target.scrollIntoView());
+    const stop = () => {
+      observer.disconnect();
+      setPendingSection(null);
+    };
+    observer.observe(document.body);
+    const timer = window.setTimeout(stop, 1500);
+    const options = { once: true, passive: true } as const;
+    window.addEventListener("wheel", stop, options);
+    window.addEventListener("touchmove", stop, options);
+    window.addEventListener("keydown", stop, options);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchmove", stop);
+      window.removeEventListener("keydown", stop);
+    };
   }, [pendingSection, screen]);
 
   function clearDemo() {
@@ -415,7 +437,10 @@ export function ArchiBriefApp() {
         const entries = await fetchDemoIndex();
         if (disposed || attempt !== restore || navigation !== demoNavigation.current) return;
         const entry = entries.find((candidate) => candidate.id === id);
-        if (!entry) throw new Error("Unknown demo");
+        if (!entry) {
+          setScreen("demo-missing");
+          return;
+        }
         navigation += 1; // showDemo owns the next navigation ticket.
         await showDemo(entry, false);
       } catch {
@@ -523,93 +548,119 @@ export function ArchiBriefApp() {
     setScreen(nextScreen);
   }
 
+  const renderHeader = (reviewDock?: ReviewDockControls) => (
+    <AppHeader
+      apiConfigured={apiConfigured}
+      screen={screen}
+      theme={theme}
+      onThemeChange={chooseTheme}
+      onPreview={preview}
+      onHome={goHome}
+      onSection={goToSection}
+      reviewDock={reviewDock}
+    />
+  );
+
   return (
     <div className="app-shell">
-      <AppHeader
-        apiConfigured={apiConfigured}
-        screen={screen}
-        theme={theme}
-        onThemeChange={chooseTheme}
-        onPreview={preview}
-        onHome={goHome}
-        onSection={goToSection}
-      />
-      <main id="main-content" className={screen === "progress" ? "main-centered" : undefined}>
-        {screen === "submission" && (
-          <>
-            <LandingIntro
-              sampleLoading={sampleLoading}
-              onOpenSample={openSample}
-              demos={<DemoCards variant="landing" openingId={openingDemoId} onOpen={openDemo} />}
-            />
-            <div id="submit" className="landing-submit">
-              <SubmissionStep
-                apiConfigured={apiConfigured}
-                initialValues={submission}
-                submitting={submitting}
-                notice={submitNotice}
-                onSubmit={handleSubmission}
-                demos={<DemoCards openingId={openingDemoId} onOpen={openDemo} />}
-                previousReviews={
-                  apiConfigured && recent.length > 0 ? (
-                    <RecentReviews reviews={recent} onOpen={(reviewId) => openReview(reviewId)} />
-                  ) : null
-                }
+      {screen === "report" ? (
+        <ReportWorkspace
+          key={report.review_id}
+          report={report}
+          source={reportSource}
+          demo={demo}
+          demoChat={demoChat}
+          architecture={demoArchitecture}
+          renderHeader={renderHeader}
+        />
+      ) : (
+        <>
+          {renderHeader()}
+          <main
+            id="main-content"
+            className={
+              screen === "progress"
+                ? "review-grid-surface review-loading-page"
+                : screen === "failure"
+                  ? "review-grid-surface review-error-page"
+                  : undefined
+            }
+            data-redesign={screen === "preflight" ? undefined : ""}
+          >
+            {screen === "submission" && (
+              <>
+                <LandingIntro
+                  example={featuredExample}
+                  sampleLoading={sampleLoading}
+                  onOpenSample={openSample}
+                  demos={
+                    <DemoCards variant="landing" openingId={openingDemoId} onOpen={openDemo} />
+                  }
+                />
+                <div id="submit" className="landing-submit review-grid-surface">
+                  <SubmissionStep
+                    apiConfigured={apiConfigured}
+                    initialValues={submission}
+                    submitting={submitting}
+                    notice={submitNotice}
+                    onSubmit={handleSubmission}
+                    demos={<DemoCards openingId={openingDemoId} onOpen={openDemo} />}
+                    previousReviews={
+                      apiConfigured && recent.length > 0 ? (
+                        <RecentReviews
+                          reviews={recent}
+                          onOpen={(reviewId) => openReview(reviewId)}
+                        />
+                      ) : null
+                    }
+                  />
+                </div>
+                <LandingClosing />
+              </>
+            )}
+            {screen === "preflight" && (
+              <PreflightStep
+                initialFields={preflightFields}
+                onBack={() => setScreen("submission")}
+                onContinue={handlePreflightComplete}
               />
-            </div>
-            <LandingClosing />
-          </>
-        )}
-        {screen === "preflight" && (
-          <PreflightStep
-            initialFields={preflightFields}
-            onBack={() => setScreen("submission")}
-            onContinue={handlePreflightComplete}
-          />
-        )}
-        {screen === "progress" && (
-          <LiveProgressStep
-            preview={progressMode === "fixture"}
-            started={progressMode === "fixture" || Boolean(liveReviewId)}
-            currentStage={
-              progressMode === "fixture"
-                ? fixtureProgressStages[Math.min(progressIndex, fixtureProgressStages.length - 1)]
-                    .id
-                : liveCurrentStage
-            }
-            elapsedSeconds={
-              progressMode === "fixture" ? Math.floor(progressIndex * 0.65) : liveElapsedSeconds
-            }
-            architecture={progressMode === "fixture" ? null : liveArchitecture}
-            onCancel={goHome}
-          />
-        )}
-        {screen === "report" && (
-          <ReportWorkspace
-            key={report.review_id}
-            report={report}
-            source={reportSource}
-            demo={demo}
-            demoChat={demoChat}
-            architecture={demoArchitecture}
-          />
-        )}
-        {screen === "failure" && (
-          <FailurePanel
-            message={failureMessage}
-            onRetry={() => {
-              const active = loadActiveReview(getApiBaseUrl());
-              if (active) {
-                setLiveReviewId(active.reviewId);
-                setProgressMode("live");
-                setScreen("progress");
-              } else goHome();
-            }}
-            onOpenSample={openSample}
-            sampleLoading={sampleLoading}
-          />
-        )}
-      </main>
+            )}
+            {screen === "progress" && (
+              <LiveProgressStep
+                preview={progressMode === "fixture"}
+                started={progressMode === "fixture" || Boolean(liveReviewId)}
+                currentStage={
+                  progressMode === "fixture"
+                    ? fixtureProgressStages[
+                        Math.min(progressIndex, fixtureProgressStages.length - 1)
+                      ].id
+                    : liveCurrentStage
+                }
+                architecture={progressMode === "fixture" ? null : liveArchitecture}
+                onCancel={goHome}
+              />
+            )}
+            {screen === "demo-missing" && (
+              <DemoNotFoundPanel onBack={() => goToSection("samples")} />
+            )}
+            {screen === "failure" && (
+              <FailurePanel
+                message={failureMessage}
+                onRetry={() => {
+                  const active = loadActiveReview(getApiBaseUrl());
+                  if (active) {
+                    setLiveReviewId(active.reviewId);
+                    setProgressMode("live");
+                    setScreen("progress");
+                  } else goHome();
+                }}
+                onOpenSample={openSample}
+                sampleLoading={sampleLoading}
+              />
+            )}
+          </main>
+        </>
+      )}
       <footer className="site-footer">
         <div className="footer-brand">
           <BrandEmblem />

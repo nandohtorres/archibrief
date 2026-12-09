@@ -67,5 +67,15 @@ export function assessmentLabel(finding: ReportFinding): string {
   const assessment = assessmentFor(finding);
   if (assessment.action === "none") return "No action proposed";
   if (!assessment.severity) return "Risk unassessed";
-  return `${assessment.severity[0].toUpperCase()}${assessment.severity.slice(1)} risk`;
+  return riskAssessmentLabel(assessment.severity);
 }
+
+export function riskAssessmentLabel(severity: FindingAssessment["severity"]): string {
+  return severity ? `${severity[0].toUpperCase()}${severity.slice(1)} risk` : "Risk unrated";
+}
+
+export const actionLabels: Record<FindingAssessment["action"], string> = {
+  needed: "Action proposed",
+  none: "No action proposed",
+  unknown: "Action unassessed",
+};

@@ -1,6 +1,14 @@
 import type { AppScreen } from "@/lib/workflow";
+import { useEffect, useState, type MouseEventHandler, type ReactNode } from "react";
 
 type ThemeChoice = "light" | "dark";
+
+// Review pages put Download and a back-to-top button in the same thin bar
+// (step 8). The reader switch lives in the page, not here.
+export interface ReviewDockControls {
+  download: ReactNode;
+  onTop: MouseEventHandler<HTMLButtonElement>;
+}
 
 interface AppHeaderProps {
   apiConfigured: boolean;
@@ -12,6 +20,7 @@ interface AppHeaderProps {
   onHome: () => void;
   // Scrolls to a home page section, going home first from other screens.
   onSection: (id: string) => void;
+  reviewDock?: ReviewDockControls;
 }
 
 const previews: Array<{ screen: AppScreen; label: string }> = [
@@ -92,13 +101,41 @@ export function AppHeader({
   onPreview,
   onHome,
   onSection,
+  reviewDock,
 }: AppHeaderProps) {
+  // A soft shadow fades in once the page has moved, like the portfolio's bar.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setScrolled(window.scrollY > 8);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
   return (
     <>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <header className="site-header">
+      <header
+        className={[
+          "site-header",
+          reviewDock ? "review-dock" : "redesign-site-header",
+          scrolled && "is-scrolled",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        data-redesign=""
+      >
         <button
           type="button"
           className="brand-lockup brand-home"
@@ -107,16 +144,13 @@ export function AppHeader({
         >
           <BrandEmblem />
           <span className="brand-text">
-            <strong className="brand-name">ArchiBrief</strong>
+            <strong className="brand-name">
+              Archi<span>Brief</span>
+            </strong>
             <small className="brand-tagline">Your AWS architecture, briefed</small>
           </span>
         </button>
         <div className="header-controls">
-          {!apiConfigured && (
-            <span className="mode-badge fixture">
-              <span aria-hidden="true">●</span> Fixture mode
-            </span>
-          )}
           <nav className="site-nav" aria-label="Sections">
             {sections.map((section) => (
               <a
@@ -135,10 +169,27 @@ export function AppHeader({
           <button
             type="button"
             className="button primary header-new-review"
+            aria-label="New review"
+            title="New review"
             onClick={() => onSection("submit")}
           >
-            New review
+            <span>New review</span>
+            {reviewDock && (
+              <svg
+                className="dock-new-review-icon"
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            )}
           </button>
+          {reviewDock?.download}
           <button
             type="button"
             className="theme-toggle"
@@ -148,12 +199,41 @@ export function AppHeader({
           >
             <ThemeIcon theme={theme} />
           </button>
+          {reviewDock && (
+            <button
+              type="button"
+              className="icon-button dock-top"
+              aria-label="Back to top"
+              title="Back to top"
+              onClick={reviewDock.onTop}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </button>
+          )}
         </div>
       </header>
       {/* Development aid only - never rendered in a build pointed at a real API. */}
       {!apiConfigured && (
-        <details className="fixture-controls">
-          <summary>Fixture preview controls</summary>
+        // A floating tab on the screen edge, so it never shifts the real layout.
+        <details className="fixture-controls fixture-floater">
+          <summary>
+            <span className="fixture-floater-dot" aria-hidden="true">
+              ●
+            </span>{" "}
+            Fixture preview controls
+          </summary>
           <div className="preview-buttons" aria-label="Preview application state">
             {previews.map((preview) => (
               <button

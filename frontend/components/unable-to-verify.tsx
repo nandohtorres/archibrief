@@ -66,8 +66,10 @@ export function UnableToVerify({ report }: { report: ReviewReport }) {
     (report.analysis_quality?.model_verification?.rejected ?? 0) +
       (report.analysis_quality?.schema_validation?.rejected ?? 0) >
       0;
+  if (!items.length && !disproved.length && !failed && !missing) return null;
   return (
-    <>
+    <section className="claims-panel" aria-labelledby="claims-heading">
+      <h2 id="claims-heading">Claims that didn&apos;t pass a check</h2>
       {items.length || failed || missing ? (
         <details className="unable-to-verify">
           <summary>
@@ -97,6 +99,6 @@ export function UnableToVerify({ report }: { report: ReviewReport }) {
           <Claims items={disproved} disproved />
         </details>
       ) : null}
-    </>
+    </section>
   );
 }

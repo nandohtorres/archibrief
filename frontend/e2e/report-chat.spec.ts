@@ -132,6 +132,12 @@ test.describe("report chat (mocked network)", () => {
     });
 
     const chat = page.locator("#ask-review");
+    // Step 8: the bar has no "Ask questions" button; the chat is a section
+    // headed "Ask about this architecture" with its input in view.
+    await expect(
+      chat.getByRole("heading", { name: "Ask about this architecture", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Ask about this architecture review")).toBeEditable();
     await expect(chat.getByText("2 of 5 questions left on this review")).toBeVisible();
     await expect(
       chat.getByRole("button", { name: /Which issues should I fix first/ }),
@@ -148,6 +154,18 @@ test.describe("report chat (mocked network)", () => {
     await expect(
       chat.getByRole("button", { name: /Lambda role allows s3:\* on \*/ }).first(),
     ).toBeVisible();
+    const citedTitle = "Lambda execution role grants s3:* on *";
+    await page
+      .getByRole("list", { name: "Findings", exact: true })
+      .locator(":scope > li > button")
+      .filter({ hasNotText: citedTitle })
+      .first()
+      .click();
+    await chat
+      .getByRole("button", { name: /Lambda role allows s3:\* on \*/ })
+      .first()
+      .click();
+    await expect(page.locator("#finding-detail h3")).toHaveText(citedTitle);
     await chat.getByText("Security > SEC03").first().click();
     await expect(chat.getByText("Grant only the permissions required").first()).toBeVisible();
     await expect(chat.getByRole("link", { name: "Open the AWS source" }).first()).toHaveAttribute(

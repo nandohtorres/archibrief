@@ -192,27 +192,29 @@ export function SubmissionStep({
   }
 
   return (
-    <section className="flow-card submission-card" aria-labelledby="submission-heading">
-      <h2 id="submission-heading">Submit your Terraform</h2>
-      <p className="lede">
-        ArchiBrief reads the code; it never runs Terraform or touches your AWS account.{" "}
-        <span className="limits-note">
-          Each review uses a paid model, so a few run each day; if today&apos;s are used up, try
-          again tomorrow.
-        </span>
-      </p>
-
-      <div className="boundary-callout">
-        <WarningIcon />
-        <span>
-          <strong>Before you submit:</strong> remove secrets and customer data. Modules pulled from
-          elsewhere aren&apos;t reviewed; they show up as gaps.
-        </span>
-      </div>
+    <section className="submission-card" aria-labelledby="submission-heading">
+      <header className="submission-heading">
+        <span className="step-kicker">New review</span>
+        <h2 id="submission-heading">Submit your Terraform</h2>
+        <p className="lede">
+          ArchiBrief reads the code; it never runs Terraform or touches your AWS account.{" "}
+          <span className="limits-note">
+            Each review uses a paid model, so a few run each day; if today&apos;s are used up, try
+            again tomorrow.
+          </span>
+        </p>
+      </header>
 
       {demos}
 
       <form className="submission-form" onSubmit={handleSubmit} noValidate>
+        <div className="boundary-callout">
+          <WarningIcon />
+          <span>
+            <strong>Before you submit:</strong> remove secrets and customer data. Modules pulled
+            from elsewhere aren&apos;t reviewed; they show up as gaps.
+          </span>
+        </div>
         <div className="form-field">
           <label htmlFor="terraform-ref">
             Report name <span>(optional)</span>
