@@ -112,17 +112,19 @@ export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: La
         <div className="landing-example" data-finding-id={record.finding_id}>
           {reader === "engineer" ? (
             <article className="landing-example-card">
-              <span className="landing-label">Engineer</span>
-              <h3>{record.finding}</h3>
-              <div className="finding-tags">
-                <FindingAssessmentLabels assessment={assessmentFor(finding)} />
-              </div>
+              <header className="landing-example-head">
+                <span className="landing-label">Engineer</span>
+                <h3>{record.finding}</h3>
+                <div className="finding-tags">
+                  <FindingAssessmentLabels assessment={assessmentFor(finding)} />
+                </div>
+              </header>
               <dl className="landing-example-fields">
                 <div>
                   <dt>Risk and impact</dt>
                   <dd>{record.risk_impact}</dd>
                 </div>
-                <div>
+                <div className="field-evidence">
                   <dt>Observed evidence</dt>
                   <dd>{record.evidence}</dd>
                 </div>
@@ -138,15 +140,19 @@ export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: La
             </article>
           ) : (
             <article className="landing-example-card">
-              <span className="landing-label">Stakeholder</span>
-              <h3>{cardTitle(brief)}</h3>
-              {risk.analogy && (
-                <div className="plain-terms">
-                  <strong>In farm terms</strong>
-                  <p>{risk.analogy}</p>
-                </div>
-              )}
-              <p>{risk.text}</p>
+              <header className="landing-example-head">
+                <span className="landing-label">Stakeholder</span>
+                <h3>{cardTitle(brief)}</h3>
+              </header>
+              <div className="landing-example-risk">
+                <p>{risk.text}</p>
+                {risk.analogy && (
+                  <div className="plain-terms">
+                    <strong>In farm terms</strong>
+                    <p>{risk.analogy}</p>
+                  </div>
+                )}
+              </div>
               <dl className="landing-example-fields">
                 <div>
                   <dt>{approval.heading}</dt>

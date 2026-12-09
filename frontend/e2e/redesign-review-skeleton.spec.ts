@@ -5,35 +5,32 @@ import { LIVE_URL } from "../playwright.config";
 const bank = `${LIVE_URL}/?demo=breach-pattern`;
 const bankPriority = "d4831d89-2615-442e-bf98-81d30627e116";
 
-test("the priority finding opens on load in each reader without scrolling past the banner", async ({
+test("the priority finding opens on load in each reader, with no summary block above it", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(bank);
-  const banner = page.getByRole("region", { name: "What we found" });
-  await expect(banner).toContainText("7 high risk");
-  await expect(banner).toContainText("4 to review");
-  await expect(banner).toContainText("6 confirmed by a rule or independent check");
+  // Round 2 removed the "What we found" block: the page goes straight to
+  // the findings, headed by the reader switch.
+  await expect(page.getByRole("heading", { name: "What we found" })).toHaveCount(0);
+  const reader = page.locator(".findings-content > .reader-switch-row").getByRole("tablist");
+  await expect(reader).toBeVisible();
   // Step 8 removed "Open recommended first action": the evidence-ranked
   // priority finding is already open, and the page stays at the top.
   await expect(page.getByRole("button", { name: "Open recommended first action" })).toHaveCount(0);
   await expect(page.locator(".finding-list > li > button[aria-expanded=true]")).toHaveCount(1);
   await expect(page.locator("#finding-detail-heading")).toContainText("attack chain");
   expect(await page.evaluate(() => window.scrollY)).toBeLessThan(50);
-  await expect(banner).toBeInViewport();
+  await expect(reader).toBeInViewport();
   // Critical and high rows carry the red edge.
   await expect(page.locator(".finding-list > li[data-urgent]")).toHaveCount(7);
 
-  const detailed = page.getByRole("button", { name: "Detailed", exact: true });
-  await expect(detailed).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Simple", exact: true }).press("Space");
-  await expect(page.getByRole("heading", { name: "Observed evidence" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Source provenance" })).toHaveCount(0);
-  await detailed.press("Enter");
+  // The Simple/Detailed toggle is gone; engineer cards always show it all.
+  await expect(page.getByRole("button", { name: "Simple", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Detailed", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Source provenance" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Stakeholder" }).click();
-  await expect(detailed).toHaveCount(0);
   await expect(page.locator("details.brief-row[open]")).toHaveCount(1);
   await expect(page.locator(`#brief-${bankPriority}`)).toHaveAttribute("open", "");
 });
@@ -66,7 +63,7 @@ test("phone bar keeps one row of 44px controls without horizontal overflow", asy
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-  // The in-page reader switch sits below the banner, in one row.
+  // The in-page reader switch heads the findings, in one row.
   const reader = page.locator(".reader-switch-row").getByRole("tablist");
   expect((await reader.getByRole("tab", { name: "Engineer" }).boundingBox())!.y).toBe(
     (await reader.getByRole("tab", { name: "Stakeholder" }).boundingBox())!.y,
@@ -87,7 +84,7 @@ test("an empty report opens no finding and retains the review context", async ({
     route.fulfill({ json: { ...fixtureReport, findings: [] } }),
   );
   await page.goto(bank);
-  await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
+  await expect(page.locator(".findings-content > .reader-switch-row")).toBeVisible();
   await expect(page.locator("#finding-detail")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Workload context" })).toBeVisible();
   await expect(page.getByLabel("Analysis quality")).toBeVisible();

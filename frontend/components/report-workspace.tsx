@@ -103,7 +103,8 @@ export function ReportWorkspace({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FindingFilter>("all");
   const [sort, setSort] = useState<FindingSort>("priority");
-  const [detailed, setDetailed] = useState(true);
+  // Engineer cards always show the full detail (the Simple view was removed).
+  const detailed = true;
   const [selectedBriefId, setSelectedBriefId] = useState<string | null | undefined>(sharedFinding);
   const [findings, setFindings] = useState<ReportFinding[]>(report.findings.map(withEvidenceLabel));
   const [nodeFilterId, setNodeFilterId] = useState<string | null>(null);
@@ -250,7 +251,7 @@ export function ReportWorkspace({
       scopeSelection,
     ],
   );
-  const { banner, priorityTarget, visibleFindings } = selection;
+  const { priorityTarget, visibleFindings } = selection;
   const selected =
     visibleFindings.find(({ record }) => record.finding_id === selectedId) ??
     selection.selectedFinding;
@@ -632,9 +633,8 @@ export function ReportWorkspace({
                   </a>{" "}
                   · {demo.license}
                 </p>
-                <p>{demo.disclaimer}</p>
-                <p>
-                  Every finding was checked by hand against the code.
+                <p className="demo-provenance-note">
+                  {demo.disclaimer} Every finding was checked by hand against the code.
                   {reviewerNotes.size > 0
                     ? ` ${reviewerNotes.size === 1 ? "One finding carries" : `${reviewerNotes.size} findings carry`} a reviewer note from that check.`
                     : " The check found nothing to correct."}
@@ -643,23 +643,14 @@ export function ReportWorkspace({
             )}
           </div>
 
-          <section className="report-content findings-banner" aria-labelledby="findings-heading">
-            <h2 id="findings-heading">What we found</h2>
-            <div className="banner-facts">
-              <p className="banner-risk">
-                <strong>{banner.highRisk} high risk</strong>
-                <span aria-hidden="true"> · </span>
-                <span>{banner.toReview} to review</span>
-              </p>
-              <p>{banner.confirmed} confirmed by a rule or independent check</p>
-              <p>{banner.action.needed} with action proposed</p>
-            </div>
-          </section>
-
-          {/* The reader switch sits in the page, centered and not sticky (step 8). */}
-          <div className="reader-switch-row">{tabs}</div>
-
           <div className="report-content findings-content">
+            {/* The reader switch sits at the top of the findings (round 2). */}
+            <div className="reader-switch-row">
+              <span className="reader-switch-label" aria-hidden="true">
+                Read as
+              </span>
+              {tabs}
+            </div>
             {view === "technical" ? (
               <div
                 id="technical-panel"
@@ -672,22 +663,6 @@ export function ReportWorkspace({
                   <h2 id="finding-list-heading" tabIndex={-1}>
                     Findings
                   </h2>
-                  <div
-                    className="finding-detail-mode"
-                    role="group"
-                    aria-label="Engineer card detail"
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={!detailed}
-                      onClick={() => setDetailed(false)}
-                    >
-                      Simple
-                    </button>
-                    <button type="button" aria-pressed={detailed} onClick={() => setDetailed(true)}>
-                      Detailed
-                    </button>
-                  </div>
                 </div>
                 <div className="finding-filters" aria-label="Filter findings">
                   {(
