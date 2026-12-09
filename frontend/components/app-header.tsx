@@ -5,6 +5,7 @@ type ThemeChoice = "light" | "dark";
 
 export interface ReviewDockControls {
   tabs: ReactNode;
+  download: ReactNode;
   onTop: MouseEventHandler<HTMLButtonElement>;
   onAsk: MouseEventHandler<HTMLButtonElement>;
 }
@@ -149,9 +150,25 @@ export function AppHeader({
           <button
             type="button"
             className="button primary header-new-review"
+            aria-label="New review"
+            title="New review"
             onClick={() => onSection("submit")}
           >
-            New review
+            <span>New review</span>
+            {reviewDock && (
+              <svg
+                className="dock-new-review-icon"
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            )}
           </button>
           {reviewDock && (
             <>
@@ -169,6 +186,7 @@ export function AppHeader({
               >
                 Ask questions
               </button>
+              {reviewDock.download}
             </>
           )}
           <button

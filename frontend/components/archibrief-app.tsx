@@ -204,7 +204,8 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
           return;
         }
         setFailureMessage(
-          error instanceof ApiRequestError && (error.status === 403 || error.status === 404)
+          error instanceof ApiRequestError &&
+            (error.status === 403 || error.status === 404 || error.status === 410)
             ? "This review is unavailable or your access has expired. Returning does not start another review."
             : "Could not retrieve review status. The review may still be running. Retry to check the same review without submitting again.",
         );
@@ -551,9 +552,13 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
           <main
             id="main-content"
             className={
-              screen === "progress" ? "review-grid-surface review-loading-page" : undefined
+              screen === "progress"
+                ? "review-grid-surface review-loading-page"
+                : screen === "failure"
+                  ? "review-grid-surface review-error-page"
+                  : undefined
             }
-            data-redesign={screen === "submission" || screen === "progress" ? "" : undefined}
+            data-redesign={screen === "preflight" ? undefined : ""}
           >
             {screen === "submission" && (
               <>

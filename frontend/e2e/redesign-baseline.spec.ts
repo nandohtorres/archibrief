@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { FIXTURE_URL, LIVE_URL, PUBLIC_URL } from "../playwright.config";
+import { findContrastFailures } from "./support/contrast";
 import { fillSubmission } from "./support/submission";
 import { mockTurnstile } from "./support/turnstile";
 
@@ -9,7 +10,8 @@ const step3Mode = process.env.ARCHIBRIEF_REDESIGN_STEP3;
 const step4Mode = process.env.ARCHIBRIEF_REDESIGN_STEP4;
 const step5Mode = process.env.ARCHIBRIEF_REDESIGN_STEP5;
 const step6Mode = process.env.ARCHIBRIEF_REDESIGN_STEP6;
-const localMode = step6Mode ?? step5Mode ?? step4Mode;
+const step7Mode = process.env.ARCHIBRIEF_REDESIGN_STEP7;
+const localMode = step7Mode ?? step6Mode ?? step5Mode ?? step4Mode;
 const mode = localMode ?? step3Mode ?? process.env.ARCHIBRIEF_REDESIGN_BASELINE;
 if (!localMode && !step3Mode && mode === "capture") {
   throw new Error("Capture the historical baseline from the baseline branch.");
@@ -22,11 +24,13 @@ const step3Destination = path.resolve(
 const localDestination = path.resolve(
   __dirname,
   "../../docs/screenshots/local",
-  step6Mode
-    ? "redesign-step6-2026-12-09"
-    : step5Mode
-      ? "redesign-step5-2026-12-09"
-      : "redesign-step4-2026-12-08",
+  step7Mode
+    ? "redesign-step7-2026-12-09"
+    : step6Mode
+      ? "redesign-step6-2026-12-09"
+      : step5Mode
+        ? "redesign-step5-2026-12-09"
+        : "redesign-step4-2026-12-08",
 );
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
@@ -67,8 +71,20 @@ for (const { name, width, height } of viewports) {
           await document.fonts.ready;
         });
         const isReview = screen.endsWith("-evidence") || screen.endsWith("-stakeholder");
-        if (step6Mode || (localMode && isReview)) {
+        if (step7Mode || step6Mode || (localMode && isReview)) {
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        }
+        if (step7Mode) {
+          expect(await findContrastFailures(page), `Text and map contrast for ${screen}`).toEqual(
+            [],
+          );
+          await expect(page.locator("main")).not.toContainText(
+            /checked, fine|mostly free|closes it|check every claim|one conversation|sav(?:e|es|ing) (?:you )?(?:hours|time)/i,
+          );
+          if (screen === "fixture-progress") {
+            await expect(page.locator("main")).not.toContainText(/\d\s*%/);
+            expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+          }
         }
         const shot = await page.screenshot({
           fullPage: true,
@@ -78,8 +94,8 @@ for (const { name, width, height } of viewports) {
           caret: "hide",
         });
         const filename = `${screen}-${name}-${theme}.jpg`;
-        if (step6Mode) {
-          if (!isReview) {
+        if (step7Mode || step6Mode) {
+          if (step6Mode && !step7Mode && !isReview) {
             const before = await readFile(path.join(destination, filename));
             expect(shot.equals(before), `Expected the redesigned ${filename} to differ`).toBe(
               false,
@@ -172,7 +188,7 @@ for (const { name, width, height } of viewports) {
             .getByRole("tabpanel", { name: "Stakeholder" })
             .getByRole("heading", { name: "Findings", exact: true }),
         ).toBeVisible();
-        if (step6Mode || step5Mode) await openRecommended();
+        if (step7Mode || step6Mode || step5Mode) await openRecommended();
         await record(`${id}-stakeholder`);
       }
     });

@@ -3,7 +3,7 @@
 // edge locations, or service limits likely to change).
 export const LOADING_FACTS: readonly string[] = [
   "Amazon S3 launched in March 2006, one of the first AWS services.",
-  "Amazon S3 is designed for 99.999999999% (eleven nines) of durability.",
+  "Amazon S3 is designed for eleven nines of object durability.",
   "Since December 2020, Amazon S3 reads return your latest write: strong read-after-write consistency.",
   "Since April 2023, new S3 buckets block public access by default.",
   "S3 Versioning keeps every version of an object, so overwrites and deletes can be undone.",

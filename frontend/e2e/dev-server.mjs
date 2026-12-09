@@ -68,10 +68,24 @@ if (!existsSync(indexHtml)) {
 // CI serves the built directory itself).
 if (process.argv.includes("--build-only")) process.exit(0);
 
-const result = spawnSync("npx", ["serve", config.outDir, "-s", "-l", String(config.port)], {
-  cwd: FRONTEND_DIR,
-  stdio: "inherit",
-  shell: process.platform === "win32",
-  windowsHide: true,
-});
+// Serve the literal .html paths used by CloudFront, including /privacy.html.
+const result = spawnSync(
+  "npx",
+  [
+    "serve",
+    config.outDir,
+    "-s",
+    "-c",
+    "../e2e/serve.json",
+    "-n",
+    "-l",
+    `tcp://127.0.0.1:${config.port}`,
+  ],
+  {
+    cwd: FRONTEND_DIR,
+    stdio: "inherit",
+    shell: process.platform === "win32",
+    windowsHide: true,
+  },
+);
 process.exit(result.status ?? 1);

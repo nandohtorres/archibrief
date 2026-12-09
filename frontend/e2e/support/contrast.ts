@@ -91,7 +91,8 @@ export async function findContrastFailures(page: Page): Promise<ContrastFailure[
       const content = node.textContent?.trim();
       if (!el || !content || seen.has(el)) continue;
       seen.add(el);
-      if (!visible(el) || el.closest("[aria-hidden='true'], .skip-link, option")) continue;
+      if (!visible(el) || el.closest(".skip-link, option")) continue;
+      if (el.closest("[aria-hidden='true']") && !el.closest("[data-finding-map]")) continue;
       // WCAG exempts inactive controls.
       if (el.closest("button:disabled, input:disabled, select:disabled")) continue;
 
@@ -115,6 +116,27 @@ export async function findContrastFailures(page: Page): Promise<ContrastFailure[
           color: isSvgText ? style.fill : style.color,
           background: `rgb(${bg.slice(0, 3).map(Math.round).join(", ")})`,
         });
+      }
+    }
+
+    for (const node of document.querySelectorAll("[data-review-map] .architecture-node")) {
+      if (!visible(node)) continue;
+      const canvas = node.closest(".architecture-canvas");
+      if (!canvas) continue;
+      const outline = getComputedStyle(node).borderTopColor;
+      const border = parse(outline);
+      if (!border) continue;
+      for (const background of [backgroundOf(node), backgroundOf(canvas)]) {
+        const value = ratio(border, background);
+        if (value < 3) {
+          failures.push({
+            text: `Map outline: ${node.textContent?.trim().slice(0, 46)}`,
+            ratio: Math.round(value * 100) / 100,
+            required: 3,
+            color: outline,
+            background: `rgb(${background.slice(0, 3).map(Math.round).join(", ")})`,
+          });
+        }
       }
     }
     return failures;

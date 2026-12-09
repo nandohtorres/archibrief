@@ -231,40 +231,98 @@ test("dispatch retry reuses the bound file without a second reservation", async 
   expect(dispatches).toBe(2);
 });
 
-test("a copied link opens the report read-only in another browser", async ({ page, browser }) => {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await mockTurnstile(page);
-  await reservation(page, PUBLIC_URL);
-  await fill(page);
-  await page.getByRole("button", { name: "Start review" }).click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Go deeper", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Share link" }).click();
-  await expect(page.getByText(/Link copied/)).toBeVisible();
-  const link = await page.evaluate(() => navigator.clipboard.readText());
-  expect(link).toContain("#access=");
-  expect(link).not.toContain("w".repeat(43));
+for (const reader of ["Engineer", "Stakeholder"] as const) {
+  test(`a copied link opens the same ${reader} finding read-only in another browser`, async ({
+    page,
+    browser,
+  }) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await mockTurnstile(page);
+    await reservation(page, PUBLIC_URL);
+    await fill(page);
+    await page.getByRole("button", { name: "Start review" }).click();
+    await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Go deeper", exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: reader }).click();
+    const finding =
+      reader === "Engineer"
+        ? page.getByRole("list", { name: "Findings", exact: true }).getByRole("button").nth(1)
+        : page.locator(".brief-row > summary").nth(1);
+    await finding.click();
+    const openFinding =
+      reader === "Engineer" ? "#finding-detail-heading" : ".brief-row[open] [data-finding-heading]";
+    const findingTitle = await page.locator(openFinding).innerText();
+    await page.getByRole("button", { name: "Share link" }).click();
+    await expect(page.getByText(/Link copied/)).toBeVisible();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toContain("#access=");
+    expect(link).not.toContain("w".repeat(43));
+    const url = new URL(link);
+    expect(url.searchParams.get("review")).toBe(REVIEW_ID);
+    expect(url.searchParams.get("view")).toBe(reader === "Stakeholder" ? "stakeholder" : null);
+    expect(url.searchParams.get("finding")).toBeTruthy();
 
-  // A fresh browser profile: no saved access, no write key.
-  const other = await browser.newContext();
-  const visitor = await other.newPage();
-  await reservation(visitor, PUBLIC_URL);
-  let writes = 0;
-  visitor.on("request", (request) => {
-    if (request.headers()["x-review-write-token"]) writes++;
+    // A fresh browser profile: no saved access, no write key.
+    const other = await browser.newContext();
+    const visitor = await other.newPage();
+    await reservation(visitor, PUBLIC_URL);
+    let writes = 0;
+    visitor.on("request", (request) => {
+      if (request.headers()["x-review-write-token"]) writes++;
+    });
+    await visitor.goto(PUBLIC_URL);
+    await visitor.getByRole("link", { name: "See a demo review" }).first().click();
+    await expect(visitor.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
+    await visitor.goto(link);
+    await expect(visitor.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+    await expect(visitor.getByRole("tab", { name: reader })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(visitor.locator(openFinding)).toHaveText(findingTitle);
+    await expect(visitor.getByRole("note")).toContainText("Shared read-only link");
+    await expect(visitor.getByRole("button", { name: "Go deeper", exact: true })).toHaveCount(0);
+    await expect(visitor.getByRole("button", { name: "Share link" })).toHaveCount(0);
+    await expect(visitor.locator("#question-input")).toBeDisabled();
+    expect(new URL(visitor.url()).hash).toBe("");
+    // The read key outlives the stripped fragment: a reload still opens it.
+    await visitor.reload();
+    await expect(visitor.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+    await expect(visitor.locator(openFinding)).toHaveText(findingTitle);
+    await visitor.goBack();
+    await expect(visitor.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
+    await visitor.goBack();
+    await expect(visitor.getByRole("link", { name: "See a demo review" }).first()).toBeVisible();
+    await visitor.goForward();
+    await expect(visitor.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
+    await visitor.goForward();
+    await expect(visitor.locator(openFinding)).toHaveText(findingTitle);
+    expect(writes).toBe(0);
+    await other.close();
   });
-  await visitor.goto(link);
-  await expect(visitor.getByRole("button", { name: "Download", exact: true })).toBeVisible();
-  await expect(visitor.getByRole("note")).toContainText("Shared read-only link");
-  await expect(visitor.getByRole("button", { name: "Go deeper", exact: true })).toHaveCount(0);
-  await expect(visitor.getByRole("button", { name: "Share link" })).toHaveCount(0);
-  await expect(visitor.locator("#question-input")).toBeDisabled();
-  expect(new URL(visitor.url()).hash).toBe("");
-  // The read key outlives the stripped fragment: a reload still opens it.
-  await visitor.reload();
-  await expect(visitor.getByRole("button", { name: "Download", exact: true })).toBeVisible();
-  expect(writes).toBe(0);
-  await other.close();
+}
+
+test("missing and expired share links show the review error state", async ({ page }) => {
+  await page.route(`**/mock-api/reviews/${REVIEW_ID}`, (route) =>
+    route.fulfill({ status: 404, body: "" }),
+  );
+  const now = Math.floor(Date.now() / 1000);
+  await page.addInitScript(() => localStorage.clear());
+  for (const [expiry, message] of [
+    [now + 3600, /review is unavailable or your access has expired/],
+    [now - 1, /review can't be opened here/],
+  ] as const) {
+    // The expired link opens in a fresh profile without the previous key.
+    await page.goto("about:blank");
+    await page.goto(
+      `${PUBLIC_URL}/?review=${REVIEW_ID}#access=${"r".repeat(43)}&expires=${expiry}`,
+    );
+    await expect(page.locator(".review-error-page").getByRole("heading")).toHaveText(
+      "The report was not published",
+    );
+    await expect(page.getByText(message)).toBeVisible();
+    expect(new URL(page.url()).hash).toBe("");
+  }
 });
 
 test("a review can't start until the regulatory question is answered", async ({ page }) => {

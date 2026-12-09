@@ -2,10 +2,10 @@
 // Most serious first, one expandable row per finding. No prices: each
 // row carries a qualitative commitment tier from lib/stakeholder-brief.ts.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { ReportFinding, ReviewReport, Severity } from "@/lib/contracts";
 import type { ReviewerNote } from "@/lib/demos";
-import { assessmentFor } from "@/lib/assessment";
+import { actionLabels, assessmentFor } from "@/lib/assessment";
 import type { ArchitectureLayout } from "@/lib/architecture";
 import type { FindingPlacement } from "@/lib/review-selection";
 import {
@@ -17,7 +17,7 @@ import {
   TIER_LEGEND,
   briefCoverage,
   briefCardSections,
-  buildBrief,
+  type BriefModel,
   evidenceStateFor,
   cardTitle,
   protectionJobs,
@@ -28,10 +28,10 @@ import {
 import { confidenceLabel, formatFindingId, workloadName } from "@/lib/workflow";
 import { BriefScene } from "./brief-scene";
 import { independentCheckLabel } from "@/lib/analysis-quality";
-import { actionLabels } from "./assessment-tag";
 import { FindingArchitecture } from "./architecture-view";
 
 interface StakeholderBriefProps {
+  model: BriefModel;
   report: ReviewReport;
   mapLayout: ArchitectureLayout | null;
   placements: ReadonlyMap<string, FindingPlacement>;
@@ -247,7 +247,7 @@ function BriefFinding({
   );
 }
 
-function introText(report: ReviewReport, model: ReturnType<typeof buildBrief>): string {
+function introText(report: ReviewReport, model: BriefModel): string {
   const counts = (["critical", "high", "medium", "low"] as Severity[])
     .filter((s) => model.severityCounts[s] > 0)
     .map((s) => `${model.severityCounts[s]} ${s}`);
@@ -262,6 +262,7 @@ function introText(report: ReviewReport, model: ReturnType<typeof buildBrief>): 
 
 export function StakeholderBrief({
   report,
+  model,
   mapLayout,
   placements,
   onOpenTechnicalFinding,
@@ -271,7 +272,6 @@ export function StakeholderBrief({
   selectedFindingId,
   onSelectFinding,
 }: StakeholderBriefProps) {
-  const model = buildBrief(report);
   const root = useRef<HTMLDivElement>(null);
   // Printing shows every row expanded, then puts the rows back.
   useEffect(() => {
@@ -295,20 +295,9 @@ export function StakeholderBrief({
   }, []);
   const coverage = briefCoverage(report);
   const name = titled ? "" : workloadName(report.terraform_repo_ref);
-  // The first row opens on wider screens only; on a phone the list comes
-  // first (design review, 2026-11-14).
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(min-width: 681px)");
-    setWide(query.matches);
-  }, []);
-  const firstOpen =
-    selectedFindingId === undefined && wide
-      ? model.rows[0]?.finding.record.finding_id
-      : selectedFindingId;
   const rowProps = (row: BriefRow) => ({
     row,
-    open: row.finding.record.finding_id === firstOpen,
+    open: row.finding.record.finding_id === selectedFindingId,
     reviewerNote: reviewerNotes.get(row.finding.record.finding_id) ?? null,
     mapLayout,
     placement: placements.get(row.finding.record.finding_id),

@@ -28,9 +28,16 @@ import {
 } from "@/lib/architecture";
 import { fetchReview, getApiBaseUrl, requestDeeperFinding } from "@/lib/api";
 import { canChangeReview, shareLink } from "@/lib/review-access";
+import { reviewPresentationFromUrl } from "@/lib/report-location";
+import { buildBrief } from "@/lib/stakeholder-brief";
 import { reviewerNotesById, type DemoEntry } from "@/lib/demos";
 import { buildReportHtml, downloadFile } from "@/lib/chat";
-import { buildReportExport, reportSnapshotLabel, withEvidenceLabel } from "@/lib/report-review";
+import {
+  buildReportExport,
+  reportSnapshotLabel,
+  reportSummary,
+  withEvidenceLabel,
+} from "@/lib/report-review";
 import { selectReview, type FindingFilter, type FindingSort } from "@/lib/review-selection";
 import {
   formatFindingId,
@@ -44,6 +51,7 @@ import { FindingDetail } from "./finding-detail";
 import { StakeholderBrief } from "./stakeholder-brief";
 import { ReportQuestions } from "./report-questions";
 import { FindingAssessmentLabels } from "./assessment-tag";
+import { assessmentFor } from "@/lib/assessment";
 import type { ReviewDockControls } from "./app-header";
 import { DownloadMenu } from "./download-menu";
 import { declarationScopeMessage, qualityMessage, scopeMessage } from "@/lib/analysis-quality";
@@ -85,16 +93,37 @@ export function ReportWorkspace({
   const architectureLayout = architecture ? reviewArchitectureLayout(architecture) : null;
   // A demo has a real title; other reports are named from their repository label.
   const title = demo ? demo.title : reportTitle(report.terraform_repo_ref);
-  const [view, setView] = useState<"technical" | "stakeholder">("technical");
+  const [sharedPresentation] = useState(() =>
+    source === "live" ? reviewPresentationFromUrl(window.location.href, report.review_id) : null,
+  );
+  const sharedFinding = report.findings.find(
+    ({ record }) => record.finding_id === sharedPresentation?.findingId,
+  )?.record.finding_id;
+  const [view, setView] = useState(sharedPresentation?.view ?? "technical");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FindingFilter>("all");
   const [sort, setSort] = useState<FindingSort>("priority");
   const [detailed, setDetailed] = useState(true);
-  const [selectedBriefId, setSelectedBriefId] = useState<string | null>();
+  const [selectedBriefId, setSelectedBriefId] = useState<string | null | undefined>(sharedFinding);
   const [findings, setFindings] = useState<ReportFinding[]>(report.findings.map(withEvidenceLabel));
   const [nodeFilterId, setNodeFilterId] = useState<string | null>(null);
   const [stakeholderNodeId, setStakeholderNodeId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState(report.findings[0]?.record.finding_id ?? "");
+  const [selectedId, setSelectedId] = useState(
+    sharedFinding ?? report.findings[0]?.record.finding_id ?? "",
+  );
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 681px)");
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const brief = useMemo(() => buildBrief(report), [report]);
+  const openBriefId =
+    selectedBriefId === undefined && wide
+      ? brief.rows[0]?.finding.record.finding_id
+      : selectedBriefId;
   const [status, setStatus] = useState("");
   // A shared link opens the report read-only: chat and Go deeper need the
   // write key, which stays in the browser that ran the review.
@@ -233,10 +262,7 @@ export function ReportWorkspace({
     },
     [view],
   );
-  const ruleCount = findings.filter(
-    ({ record }) => record.type === "deterministic-rule-result",
-  ).length;
-  const assumptionCount = findings.filter(({ record }) => record.type === "assumption").length;
+  const summary = reportSummary(findings, report.cost_estimate_tier);
 
   function moveFocus(destination: HTMLElement | null, origin?: HTMLButtonElement) {
     if (!destination) return;
@@ -470,7 +496,10 @@ export function ReportWorkspace({
   }
 
   async function copyLink() {
-    const link = shareLink(report.review_id, window.location.href);
+    const link = shareLink(report.review_id, window.location.href, {
+      view,
+      findingId: (view === "stakeholder" ? openBriefId : selected?.record.finding_id) ?? undefined,
+    });
     if (!link) {
       setStatus("This review's access has expired, so it can't be shared.");
       return;
@@ -508,7 +537,11 @@ export function ReportWorkspace({
       buildReportHtml({ ...report, findings }, transcript, title, demo),
       "text/html",
     );
-    setStatus("Report downloaded with this conversation.");
+    setStatus(
+      transcript.length
+        ? "Report downloaded with the questions and answers."
+        : "Report downloaded.",
+    );
   }
 
   const tabs = (
@@ -556,6 +589,7 @@ export function ReportWorkspace({
     <>
       {renderHeader({
         tabs,
+        download: <DownloadMenu inDock onReport={downloadReport} onJson={exportLedger} />,
         onTop: (event) => moveFocus(document.getElementById("report-heading"), event.currentTarget),
         onAsk: (event) =>
           moveFocus(
@@ -658,6 +692,7 @@ export function ReportWorkspace({
                 aria-labelledby="technical-tab"
                 tabIndex={0}
               >
+                <h2 className="report-print-only">Engineer report</h2>
                 <div className="finding-section-heading">
                   <h2 id="finding-list-heading" tabIndex={-1}>
                     Findings
@@ -879,6 +914,34 @@ export function ReportWorkspace({
                     </button>
                   </div>
                 )}
+                <div className="report-print-only">
+                  {findings
+                    .filter(({ record }) => record.finding_id !== selected?.record.finding_id)
+                    .map((finding) => {
+                      const { record } = finding;
+                      const note = reviewerNotes.get(record.finding_id);
+                      return (
+                        <article className="print-finding" key={record.finding_id}>
+                          <h3>{record.finding}</h3>
+                          <FindingAssessmentLabels assessment={assessmentFor(finding)} />
+                          <p>
+                            <strong>Evidence.</strong> {record.evidence}
+                          </p>
+                          <p>
+                            <strong>Risk and impact.</strong> {record.risk_impact}
+                          </p>
+                          <p>
+                            <strong>Recommendation.</strong> {record.recommendation}
+                          </p>
+                          {note && (
+                            <p>
+                              <strong>Reviewer note · {note.verdict}.</strong> {note.note}
+                            </p>
+                          )}
+                        </article>
+                      );
+                    })}
+                </div>
               </div>
             ) : (
               <div
@@ -887,6 +950,7 @@ export function ReportWorkspace({
                 aria-labelledby="stakeholder-tab"
                 tabIndex={0}
               >
+                <h2 className="report-print-only">Stakeholder brief</h2>
                 <StakeholderBrief
                   report={{ ...report, findings: report.findings.map(withEvidenceLabel) }}
                   mapLayout={architectureLayout}
@@ -895,7 +959,8 @@ export function ReportWorkspace({
                   titled={demo !== null}
                   onOpenTechnicalFinding={openTechnicalFinding}
                   onAsk={askAboutFinding}
-                  selectedFindingId={selectedBriefId}
+                  model={brief}
+                  selectedFindingId={openBriefId}
                   onSelectFinding={setSelectedBriefId}
                 />
               </div>
@@ -981,7 +1046,7 @@ export function ReportWorkspace({
             <div className="report-metrics" aria-label="Report summary">
               <Metric
                 label="Total findings"
-                value={String(findings.length)}
+                value={String(summary["Total findings"])}
                 detail={
                   source === "fixture"
                     ? "Across the complete fixture ledger"
@@ -990,18 +1055,18 @@ export function ReportWorkspace({
               />
               <Metric
                 label="Rule results"
-                value={String(ruleCount)}
+                value={String(summary["Rule results"])}
                 detail="Deterministic checks, not a severity count"
                 emphasis
               />
               <Metric
                 label="Configuration size"
-                value={report.cost_estimate_tier}
+                value={summary["Configuration size"]}
                 detail="Resource-count band, not a bill estimate"
               />
               <Metric
                 label="Assumptions"
-                value={String(assumptionCount)}
+                value={String(summary.Assumptions)}
                 detail="Named and versioned"
               />
             </div>

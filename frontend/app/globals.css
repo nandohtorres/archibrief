@@ -26,6 +26,7 @@
   --success-bg: #e6f4ef;
   --unknown: #5c4d73;
   --unknown-bg: #f0ebf6;
+  --map-outline: #687b8c;
   --font-body:
     var(--font-plex-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -43,7 +44,7 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #121212;
     --surface: #1c1c1e;
@@ -69,36 +70,40 @@
     --success-bg: #182621;
     --unknown: #c2b0dc;
     --unknown-bg: #25202d;
+    --map-outline: #888892;
     color-scheme: dark;
   }
 }
 
-:root[data-theme="dark"] {
-  --bg: #121212;
-  --surface: #1c1c1e;
-  --surface-2: #232325;
-  --surface-3: #2c2c2f;
-  --border: #4a4a4f;
-  --border-strong: #616168;
-  --text: #e2e2e2;
-  --text-muted: #ababad;
-  --text-faint: #98989b;
-  --focus: #9fd3d8;
-  --accent: #8fcfd5;
-  --accent-ink: #121212;
-  --accent-tint: #1d2c2e;
-  --stakeholder: #e0aebb;
-  --stakeholder-ink: #2a1219;
-  --stakeholder-tint: #2a1f22;
-  --critical: #ec9a8f;
-  --critical-bg: #2c1d1b;
-  --warning: #dfb676;
-  --warning-bg: #2b251c;
-  --success: #86cfae;
-  --success-bg: #182621;
-  --unknown: #c2b0dc;
-  --unknown-bg: #25202d;
-  color-scheme: dark;
+@media screen {
+  :root[data-theme="dark"] {
+    --bg: #121212;
+    --surface: #1c1c1e;
+    --surface-2: #232325;
+    --surface-3: #2c2c2f;
+    --border: #4a4a4f;
+    --border-strong: #616168;
+    --text: #e2e2e2;
+    --text-muted: #ababad;
+    --text-faint: #98989b;
+    --focus: #9fd3d8;
+    --accent: #8fcfd5;
+    --accent-ink: #121212;
+    --accent-tint: #1d2c2e;
+    --stakeholder: #e0aebb;
+    --stakeholder-ink: #2a1219;
+    --stakeholder-tint: #2a1f22;
+    --critical: #ec9a8f;
+    --critical-bg: #2c1d1b;
+    --warning: #dfb676;
+    --warning-bg: #2b251c;
+    --success: #86cfae;
+    --success-bg: #182621;
+    --unknown: #c2b0dc;
+    --unknown-bg: #25202d;
+    --map-outline: #888892;
+    color-scheme: dark;
+  }
 }
 
 /* Opt-in measurements for the redesign, using the inherited theme palette. */
@@ -2219,7 +2224,7 @@ h4 {
   .report-view-switch,
   .guided-actions,
   .brief-findings summary i,
-  .stakeholder-brief :is(.finding-map-toggle, .finding-map-content) {
+  .stakeholder-brief .finding-map-toggle {
     display: none;
   }
 
@@ -3204,7 +3209,7 @@ h4 {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.review-loading-page {
+:is(.review-loading-page, .review-error-page) {
   padding-block: var(--redesign-space-5) var(--redesign-space-8);
 }
 
@@ -3322,7 +3327,8 @@ h4 {
   }
 
   .redesign-site-header :is(.brand-home, .header-new-review, .theme-toggle),
-  .submission-card :is(.source-switch label, .regulatory-frameworks label, .button, .demo-strip-button),
+  .submission-card
+    :is(.source-switch label, .regulatory-frameworks label, .button, .demo-strip-button),
   .review-loading .button {
     min-height: var(--redesign-phone-target);
   }
@@ -3538,7 +3544,6 @@ h4 {
     flex-wrap: wrap;
     overflow-x: visible;
   }
-
 }
 
 /* The logo links home (components/app-header.tsx). */
@@ -3875,6 +3880,16 @@ textarea::placeholder {
   position: relative;
 }
 
+.dock-download {
+  display: grid;
+  place-items: center;
+  padding-inline: var(--redesign-space-1);
+}
+
+.dock-new-review-icon {
+  display: none;
+}
+
 .download-menu-list {
   position: absolute;
   right: 0;
@@ -3946,6 +3961,15 @@ textarea::placeholder {
   .download-menu-list {
     left: 0;
     min-width: 0;
+  }
+
+  .review-dock .download-menu {
+    width: auto;
+  }
+
+  .review-dock .download-menu-list {
+    left: auto;
+    min-width: 15rem;
   }
 }
 
@@ -4183,6 +4207,15 @@ textarea::placeholder {
   overscroll-behavior-inline: contain;
 }
 
+[data-review-map] .architecture-node {
+  border-block-color: var(--map-outline);
+  border-right-color: var(--map-outline);
+}
+
+[data-review-map] .architecture-node[aria-pressed="true"] {
+  border-color: var(--focus);
+}
+
 [data-review-map] .architecture-canvas:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: -3px;
@@ -4256,7 +4289,8 @@ textarea::placeholder {
 }
 
 [data-finding-map] .architecture-node[data-map-mark="other"] {
-  opacity: 0.55;
+  background: var(--surface-2);
+  border-color: var(--map-outline);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4290,12 +4324,13 @@ textarea::placeholder {
     margin-inline: 0;
   }
 
-  [data-review-map] :is(
-    .architecture-lane-label,
-    .architecture-node-type,
-    .architecture-node-module,
-    .architecture-node .architecture-node-count
-  ) {
+  [data-review-map]
+    :is(
+      .architecture-lane-label,
+      .architecture-node-type,
+      .architecture-node-module,
+      .architecture-node .architecture-node-count
+    ) {
     font-size: 0.75rem;
   }
 }
@@ -4308,6 +4343,10 @@ textarea::placeholder {
 
 .review-page :is(.guided-intro, .guided-report h2, .guided-section-heading) {
   font-family: var(--redesign-font-sans);
+}
+
+.report-print-only {
+  display: none;
 }
 
 .stakeholder-brief :is(.brief-row-body > p, .brief-row-body .reviewer-note, .brief-story-section) {
@@ -4430,7 +4469,7 @@ textarea::placeholder {
 
   .review-dock .brand-lockup,
   .review-dock .header-controls {
-    gap: 4px;
+    gap: 3px;
   }
 
   .review-dock .brand-name {
@@ -4444,6 +4483,14 @@ textarea::placeholder {
   .review-dock .header-controls .button {
     padding-inline: 6px;
     font-size: var(--redesign-type-sm);
+  }
+
+  .review-dock .header-new-review span {
+    display: none;
+  }
+
+  .review-dock .dock-new-review-icon {
+    display: block;
   }
 
   .review-dock button,
@@ -4470,9 +4517,120 @@ textarea::placeholder {
 }
 
 @media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body:has(.review-page) {
+    background: var(--surface);
+  }
+
+  .review-page {
+    --redesign-space-1: 4px;
+    --redesign-space-2: 8px;
+    --redesign-space-3: 12px;
+    --redesign-space-4: 16px;
+    --redesign-space-5: 24px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    font-size: 10pt;
+    line-height: 1.45;
+  }
+
   .review-dock,
-  .review-dock .report-view-switch,
-  .review-page :is(.finding-detail-mode, .findings-banner > .button, .workspace-resizer) {
+  .fixture-controls,
+  .review-page
+    :is(
+      .report-header-actions,
+      .finding-detail-mode,
+      .findings-banner > .button,
+      .workspace-resizer,
+      .finding-filters,
+      .finding-toolbar,
+      .assessment-note,
+      .map-filter,
+      .finding-count,
+      .empty-state,
+      .finding-actions,
+      .deeper-panel button,
+      .finding-list > li > button,
+      .finding-list > li:not(:has(.inline-finding-detail)),
+      .suggested-prompts,
+      .question-form,
+      .action-status,
+      .architecture-resource-jumps,
+      .architecture-scroll-hint,
+      .architecture-list-jump,
+      .finding-map-toggle
+    ) {
     display: none;
+  }
+
+  .review-page .report-print-only {
+    display: block;
+  }
+
+  .review-page details::details-content {
+    content-visibility: visible;
+  }
+
+  .review-page
+    :is(
+      .report-frame,
+      .report-content,
+      .inline-finding-detail,
+      .brief-row,
+      .finding-map-content[data-expanded="false"],
+      .architecture-shell,
+      .architecture-canvas,
+      .chat-log
+    ) {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .review-page :is(.report-frame, .report-content, .inline-finding-detail) {
+    width: auto;
+    max-width: none;
+    padding-inline: 0;
+  }
+
+  .review-page .finding-map-content[data-expanded="false"] {
+    display: block;
+  }
+
+  .review-page .architecture-canvas {
+    container-type: inline-size;
+    break-inside: avoid;
+    background: var(--surface);
+  }
+
+  .review-page .chat-log {
+    min-height: 0;
+  }
+
+  .review-page [data-review-map] .architecture-board {
+    zoom: min(1, calc((100cqw - 2px) / var(--review-map-board-width)));
+  }
+
+  .review-page :is(h2, h3, h4, h5) {
+    break-after: avoid;
+  }
+
+  .print-finding {
+    break-inside: avoid;
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+
+  .review-page a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  .review-page :is(p, dd, blockquote, a) {
+    overflow-wrap: anywhere;
   }
 }

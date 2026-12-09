@@ -1,5 +1,10 @@
 import type { FindingAssessment, ReportFinding } from "@/lib/contracts";
-import { assessmentFor, assessmentLabel } from "@/lib/assessment";
+import {
+  actionLabels,
+  assessmentFor,
+  assessmentLabel,
+  riskAssessmentLabel,
+} from "@/lib/assessment";
 
 export function AssessmentTag({ finding }: { finding: ReportFinding }) {
   const assessment = assessmentFor(finding);
@@ -13,19 +18,12 @@ export function AssessmentTag({ finding }: { finding: ReportFinding }) {
   );
 }
 
-export const actionLabels: Record<FindingAssessment["action"], string> = {
-  needed: "Action proposed",
-  none: "No action proposed",
-  unknown: "Action unassessed",
-};
-
 export function FindingAssessmentLabels({ assessment }: { assessment: FindingAssessment }) {
   const { severity, action, source } = assessment;
-  const risk = severity ? `${severity[0].toUpperCase()}${severity.slice(1)} risk` : "Risk unrated";
   return (
     <>
       <span className={`priority-pill severity-${severity ?? "unknown"}`}>
-        {risk} · {source}
+        {riskAssessmentLabel(severity)} · {source}
       </span>
       <span className="type-tag">{actionLabels[action]}</span>
     </>
