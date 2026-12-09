@@ -32,6 +32,16 @@ export function withEvidenceLabel(finding: ReportFinding): ReportFinding {
   };
 }
 
+export function reportSummary(findings: ReportFinding[], size: ReviewReport["cost_estimate_tier"]) {
+  return {
+    "Total findings": findings.length,
+    "Rule results": findings.filter(({ record }) => record.type === "deterministic-rule-result")
+      .length,
+    "Configuration size": size,
+    Assumptions: findings.filter(({ record }) => record.type === "assumption").length,
+  };
+}
+
 export function reportSnapshotLabel(findings: ReportFinding[]): string {
   function versions(field: "deterministic_rule_version" | "corpus_version" | "prompt_version") {
     const recorded = [...new Set(findings.map(({ record }) => record[field]).filter(Boolean))]

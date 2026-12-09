@@ -48,7 +48,7 @@ it("preserves disproved evidence and accurate tallies in both exports without ac
     },
   ]);
   const value: ReviewReport = {
-    ...fixtureReport,
+    ...report,
     disproved_findings: disproved,
   };
   const exported = buildReportExport(value, []);
@@ -56,7 +56,9 @@ it("preserves disproved evidence and accurate tallies in both exports without ac
   expect(buildBrief(value)).toEqual(buildBrief(fixtureReport));
   expect(checkTally(disproved[0])).toBe("1 of 3 checks passed (1 not run)");
   const html = buildReportHtml(value, [], "synthetic");
-  expect(html).toContain("Disproved");
+  expect(html).toContain("<h2>Claims that didn't pass a check</h2>");
+  expect(html).toContain("<h3>Disproved</h3>");
+  expect(html).toContain("<h3>Unable to verify</h3>");
   expect(html).toContain("Supporting quote");
   expect(html).toContain("enabled=true");
   expect(html).toContain("1 of 3 checks passed (1 not run)");
