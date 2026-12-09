@@ -6,14 +6,19 @@ import { fillSubmission } from "./support/submission";
 import { mockTurnstile } from "./support/turnstile";
 
 const step3Mode = process.env.ARCHIBRIEF_REDESIGN_STEP3;
-const mode = step3Mode ?? process.env.ARCHIBRIEF_REDESIGN_BASELINE;
-if (!step3Mode && mode === "capture") {
+const step4Mode = process.env.ARCHIBRIEF_REDESIGN_STEP4;
+const mode = step4Mode ?? step3Mode ?? process.env.ARCHIBRIEF_REDESIGN_BASELINE;
+if (!step4Mode && !step3Mode && mode === "capture") {
   throw new Error("Capture the historical baseline from the baseline branch.");
 }
 const destination = path.resolve(__dirname, "../../docs/screenshots/redesign-baseline-2026-12-08");
 const step3Destination = path.resolve(
   __dirname,
   "../../docs/screenshots/redesign-step3-2026-12-08",
+);
+const step4Destination = path.resolve(
+  __dirname,
+  "../../docs/screenshots/local/redesign-step4-2026-12-08",
 );
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
@@ -47,6 +52,9 @@ for (const { name, width, height } of viewports) {
           window.scrollTo({ top: 0, behavior: "instant" });
           await document.fonts.ready;
         });
+        if (step4Mode && (screen.endsWith("-evidence") || screen.endsWith("-stakeholder"))) {
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        }
         const shot = await page.screenshot({
           fullPage: true,
           type: "jpeg",
@@ -56,6 +64,21 @@ for (const { name, width, height } of viewports) {
         });
         const filename = `${screen}-${name}-${theme}.jpg`;
         const isReview = screen.endsWith("-evidence") || screen.endsWith("-stakeholder");
+        if (step4Mode) {
+          if (isReview) {
+            if (mode === "capture") {
+              await mkdir(step4Destination, { recursive: true });
+              await writeFile(path.join(step4Destination, filename), shot);
+            }
+          } else {
+            const baseline = await readFile(path.join(destination, filename));
+            if (!shot.equals(baseline)) {
+              await testInfo.attach("actual", { body: shot, contentType: "image/jpeg" });
+            }
+            expect(shot.equals(baseline), `Image bytes changed in ${filename}`).toBe(true);
+          }
+          return;
+        }
         if (step3Mode) {
           const baseline = await readFile(path.join(destination, filename));
           expect(shot.equals(baseline), `Unexpected baseline comparison for ${filename}`).toBe(
@@ -104,6 +127,11 @@ for (const { name, width, height } of viewports) {
         await expect(
           page.getByRole("heading", { name: "Architecture", exact: true }),
         ).toBeVisible();
+        if (step4Mode) {
+          await page.getByRole("button", { name: "Open recommended first action" }).click();
+          const showMap = page.getByRole("button", { name: "Show on map", exact: true });
+          if (name === "phone" && (await showMap.isVisible())) await showMap.click();
+        }
         await record(`${id}-evidence`);
         await page.getByRole("tab", { name: /^Stakeholder/ }).click();
         await expect(

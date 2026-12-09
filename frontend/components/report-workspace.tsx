@@ -21,7 +21,11 @@ import type {
 } from "@/lib/contracts";
 import { UnableToVerify } from "./unable-to-verify";
 import { isReviewReport } from "@/lib/contracts";
-import { isArchitectureGraph, type ArchitectureGraph } from "@/lib/architecture";
+import {
+  isArchitectureGraph,
+  reviewArchitectureLayout,
+  type ArchitectureGraph,
+} from "@/lib/architecture";
 import { fetchReview, getApiBaseUrl, requestDeeperFinding } from "@/lib/api";
 import { canChangeReview, shareLink } from "@/lib/review-access";
 import { reviewerNotesById, type DemoEntry } from "@/lib/demos";
@@ -34,7 +38,7 @@ import {
   reportTitle,
   type ReportSource,
 } from "@/lib/workflow";
-import { ArchitectureView } from "./architecture-view";
+import { ArchitectureView, FindingArchitecture } from "./architecture-view";
 import { type DeeperPanelState } from "./deeper-panel";
 import { FindingDetail } from "./finding-detail";
 import { StakeholderBrief } from "./stakeholder-brief";
@@ -74,8 +78,11 @@ export function ReportWorkspace({
 }: ReportWorkspaceProps) {
   const [report, setReport] = useState(initialReport);
   const reviewerNotes = useMemo(() => reviewerNotesById(demo), [demo]);
-  const architecture =
+  const reportGraph =
     demoArchitecture ?? (isArchitectureGraph(report.architecture) ? report.architecture : null);
+  const architecture =
+    reportGraph?.review_id && reportGraph.review_id !== report.review_id ? null : reportGraph;
+  const architectureLayout = architecture ? reviewArchitectureLayout(architecture) : null;
   // A demo has a real title; other reports are named from their repository label.
   const title = demo ? demo.title : reportTitle(report.terraform_repo_ref);
   const [view, setView] = useState<"technical" | "stakeholder">("technical");
@@ -85,10 +92,8 @@ export function ReportWorkspace({
   const [detailed, setDetailed] = useState(true);
   const [selectedBriefId, setSelectedBriefId] = useState<string | null>();
   const [findings, setFindings] = useState<ReportFinding[]>(report.findings.map(withEvidenceLabel));
-  const [architectureFocus, setArchitectureFocus] = useState<{
-    findingId: string;
-    at: number;
-  } | null>(null);
+  const [nodeFilterId, setNodeFilterId] = useState<string | null>(null);
+  const [stakeholderNodeId, setStakeholderNodeId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState(report.findings[0]?.record.finding_id ?? "");
   const [status, setStatus] = useState("");
   // A shared link opens the report read-only: chat and Go deeper need the
@@ -175,35 +180,59 @@ export function ReportWorkspace({
     return () => observer.disconnect();
   }, []);
 
+  const scopeFindings = view === "technical" ? findings : report.findings;
+  const scopeQuery = view === "technical" ? query : "";
+  const scopeFilter = view === "technical" ? filter : "all";
+  const filteredNode =
+    view === "technical"
+      ? architectureLayout?.nodes.find((node) => node.id === nodeFilterId)
+      : undefined;
+  const scopeSelection = useMemo(
+    () =>
+      selectReview({ review_id: report.review_id, findings: scopeFindings }, architecture, {
+        reader: view,
+        query: scopeQuery,
+        filter: scopeFilter,
+        sort,
+      }),
+    [report.review_id, scopeFindings, architecture, view, scopeQuery, scopeFilter, sort],
+  );
+  const activeNodeId = filteredNode?.id;
   const selection = useMemo(
     () =>
-      selectReview(
-        {
-          review_id: report.review_id,
-          findings: view === "technical" ? findings : report.findings,
-        },
-        architecture,
-        {
-          reader: view,
-          query: view === "technical" ? query : "",
-          filter: view === "technical" ? filter : "all",
-          sort,
-          selectedFindingId: selectedId,
-        },
-      ),
+      activeNodeId
+        ? selectReview({ review_id: report.review_id, findings: scopeFindings }, architecture, {
+            reader: view,
+            query: scopeQuery,
+            filter: scopeFilter,
+            sort,
+            nodeId: activeNodeId,
+          })
+        : scopeSelection,
     [
+      activeNodeId,
       report.review_id,
-      report.findings,
-      findings,
+      scopeFindings,
       architecture,
       view,
-      query,
-      filter,
+      scopeQuery,
+      scopeFilter,
       sort,
-      selectedId,
+      scopeSelection,
     ],
   );
-  const { banner, priorityTarget, visibleFindings, selectedFinding: selected } = selection;
+  const { banner, priorityTarget, visibleFindings } = selection;
+  const selected =
+    visibleFindings.find(({ record }) => record.finding_id === selectedId) ??
+    selection.selectedFinding;
+  const placement = selected && scopeSelection.placements.get(selected.record.finding_id);
+  const selectOverviewNode = useCallback(
+    (id: string) => {
+      const setNode = view === "technical" ? setNodeFilterId : setStakeholderNodeId;
+      setNode((current) => (current === id ? null : id));
+    },
+    [view],
+  );
   const ruleCount = findings.filter(
     ({ record }) => record.type === "deterministic-rule-result",
   ).length;
@@ -230,6 +259,7 @@ export function ReportWorkspace({
     const id = finding.record.finding_id;
     if (reset.filter !== undefined) setFilter(reset.filter);
     if (reset.query !== undefined) setQuery(reset.query);
+    if (reset.nodeId === null) setNodeFilterId(null);
     if (view === "stakeholder") setSelectedBriefId(id);
     else {
       setDetailPaneWidth(DEFAULT_DETAIL_PANE_WIDTH);
@@ -258,9 +288,15 @@ export function ReportWorkspace({
 
   function openTechnicalFinding(findingId: string) {
     setDetailPaneWidth(DEFAULT_DETAIL_PANE_WIDTH);
-    setView("technical");
-    setFilter("all");
-    setQuery("");
+    if (
+      view !== "technical" ||
+      !visibleFindings.some(({ record }) => record.finding_id === findingId)
+    ) {
+      setView("technical");
+      setFilter("all");
+      setQuery("");
+      setNodeFilterId(null);
+    }
     setSelectedId(findingId);
     window.requestAnimationFrame(() =>
       document.getElementById("finding-detail")?.scrollIntoView({ block: "start" }),
@@ -320,12 +356,6 @@ export function ReportWorkspace({
   }
 
   const consumeQuestionSeed = useCallback(() => setQuestionSeed(""), []);
-
-  function showOnArchitecture(findingId: string) {
-    setArchitectureFocus({ findingId, at: Date.now() });
-    setStatus(`${formatFindingId(findingId)} is shown in the architecture section.`);
-    document.getElementById("architecture-impact")?.scrollIntoView({ block: "start" });
-  }
 
   // The inline Go deeper panel for a finding, from the saved report.
   function deeperState(findingId: string): DeeperPanelState | null {
@@ -400,6 +430,7 @@ export function ReportWorkspace({
         ) {
           setReport(refreshed);
           setFindings(refreshed.findings.map(withEvidenceLabel));
+          setNodeFilterId(null);
           selectFinding(newFindings[0].record.finding_id);
           setStatus(
             `Deeper findings saved. The report, Stakeholder Brief, diagram and chat now use the saved findings. ${qualityMessage(result.analysis_quality)}`,
@@ -419,6 +450,7 @@ export function ReportWorkspace({
             .map(withEvidenceLabel),
         ];
       });
+      setNodeFilterId(null);
       selectFinding(newFindings[0].record.finding_id);
       setStatus(
         `${newFindings.length} deeper finding${newFindings.length === 1 ? "" : "s"} available below ${formatFindingId(findingId)}. ${qualityMessage(result.analysis_quality)} The Stakeholder Brief still describes the original report. Download to keep these findings with this session.`,
@@ -627,7 +659,9 @@ export function ReportWorkspace({
                 tabIndex={0}
               >
                 <div className="finding-section-heading">
-                  <h2>Findings</h2>
+                  <h2 id="finding-list-heading" tabIndex={-1}>
+                    Findings
+                  </h2>
                   <div
                     className="finding-detail-mode"
                     role="group"
@@ -705,6 +739,23 @@ export function ReportWorkspace({
                     </select>
                   </label>
                 </div>
+                {filteredNode && (
+                  <div className="map-filter">
+                    <span>
+                      Map filter · {filteredNode.label} {filteredNode.name}
+                    </span>
+                    <button
+                      type="button"
+                      className="button secondary"
+                      onClick={() => {
+                        setNodeFilterId(null);
+                        moveFocus(document.getElementById("finding-list-heading"));
+                      }}
+                    >
+                      Clear map filter
+                    </button>
+                  </div>
+                )}
                 <p className="finding-count" role="status" aria-live="polite">
                   {selection.counts.visible}{" "}
                   {selection.counts.visible === 1 ? "finding" : "findings"} shown
@@ -766,10 +817,18 @@ export function ReportWorkspace({
                                     reviewerNotes.get(selected.record.finding_id) ?? null
                                   }
                                   onAsk={askAboutFinding}
-                                  onShowArchitecture={architecture ? showOnArchitecture : undefined}
                                   onGoDeeper={canChange ? goDeeper : undefined}
                                   deeper={deeperState(selected.record.finding_id)}
                                   onOpenFinding={selectFinding}
+                                  location={
+                                    placement ? (
+                                      <FindingArchitecture
+                                        key={id}
+                                        layout={architectureLayout}
+                                        placement={placement}
+                                      />
+                                    ) : undefined
+                                  }
                                 />
 
                                 <div
@@ -810,6 +869,7 @@ export function ReportWorkspace({
                       onClick={() => {
                         setQuery("");
                         setFilter("all");
+                        setNodeFilterId(null);
                       }}
                     >
                       Clear filters
@@ -847,12 +907,20 @@ export function ReportWorkspace({
             <UnableToVerify report={report} />
           </div>
 
-          {architecture && (
+          {architecture && architectureLayout && (
             <div className="report-content overview-slot">
               <ArchitectureView
                 graph={architecture}
-                findings={findings}
-                focus={architectureFocus}
+                layout={architectureLayout}
+                map={scopeSelection.map}
+                findings={scopeSelection.visibleFindings}
+                selectedId={view === "technical" ? (activeNodeId ?? null) : stakeholderNodeId}
+                onSelect={selectOverviewNode}
+                onViewFindings={
+                  view === "technical"
+                    ? (origin) => moveFocus(document.getElementById("finding-list-heading"), origin)
+                    : undefined
+                }
                 onOpenFinding={openTechnicalFinding}
               />
             </div>

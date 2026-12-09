@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { FindingAssessment, ReportFinding } from "@/lib/contracts";
 import { citationGap, confidenceLabel, formatFindingId } from "@/lib/workflow";
 import type { ReviewerNote } from "@/lib/demos";
@@ -9,8 +10,7 @@ interface FindingDetailProps {
   assessment: FindingAssessment;
   detailed: boolean;
   onAsk: (finding: ReportFinding) => void;
-  // Absent when the report has no architecture diagram.
-  onShowArchitecture?: (findingId: string) => void;
+  location?: ReactNode;
   // Absent when this browser can't start paid work (a shared, read-only link).
   onGoDeeper?: (findingId: string) => Promise<void>;
   // This finding's Go deeper run, shown inline once one has started.
@@ -29,7 +29,7 @@ export function FindingDetail({
   assessment,
   detailed,
   onAsk,
-  onShowArchitecture,
+  location,
   onGoDeeper,
   deeper = null,
   onOpenFinding,
@@ -62,115 +62,116 @@ export function FindingDetail({
         </aside>
       )}
 
-      <section className="detail-section">
-        <h4>Observed evidence</h4>
-        <p>{record.evidence}</p>
-      </section>
-      <section className="detail-section">
-        <h4>Risk and impact</h4>
-        <p>{record.risk_impact}</p>
-      </section>
-      {detailed && (
-        <>
-          <section className="detail-section confidence-section">
-            <h4>Why this confidence</h4>
-            <div className="confidence-grid">
-              <ConfidenceBar
-                label="Evidence directness"
-                value={record.confidence_inputs.evidence_directness}
-              />
-              <ConfidenceBar
-                label="Source agreement"
-                value={record.confidence_inputs.source_agreement}
-              />
-              <ConfidenceBar
-                label="Rule determinism"
-                value={record.confidence_inputs.rule_determinism}
-              />
+      <div className="finding-detail-content">
+        <section className="detail-section recommendation-section">
+          <h4>Recommendation</h4>
+          <p>{record.recommendation}</p>
+          {record.framework_mapping.length > 0 && (
+            <div className="framework-tags">
+              {record.framework_mapping.map((mapping) => (
+                <span key={mapping}>{mapping}</span>
+              ))}
             </div>
-            <p>
-              Confidence is a heuristic built from these three inputs. It describes how direct the
-              evidence is, not a probability that the finding is correct or that the architecture is
-              safe. A rule scores 100% because it is deterministic; that doesn&apos;t make its
-              conclusion right.
-            </p>
-          </section>
-
-          {record.citation ? (
-            <section className="detail-section">
-              <h4>Source provenance</h4>
-              <dl className="citation-card">
-                <div>
-                  <dt>Source</dt>
-                  <dd>
-                    <a
-                      href={record.citation.canonical_url ?? record.citation.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {record.citation.source_edition}
-                    </a>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Section</dt>
-                  <dd>{record.citation.heading_path}</dd>
-                </div>
-                <div>
-                  <dt>Retrieved</dt>
-                  <dd>
-                    <time dateTime={record.citation.retrieved_at}>
-                      {new Date(record.citation.retrieved_at).toLocaleDateString("en-US", {
-                        dateStyle: "medium",
-                        timeZone: "UTC",
-                      })}
-                    </time>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Document / chunk</dt>
-                  <dd className="mono">
-                    {record.citation.document_id} · {record.citation.chunk_id ?? "whole document"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Content hash</dt>
-                  <dd className="mono">{record.citation.content_hash}</dd>
-                </div>
-                <div>
-                  <dt>Corpus / parser</dt>
-                  <dd className="mono">
-                    {record.citation.corpus_version} · {record.citation.parser_version}
-                  </dd>
-                </div>
-                <div className="citation-span">
-                  <dt>Captured passage</dt>
-                  <dd>
-                    <blockquote>{record.citation.exact_text_span}</blockquote>
-                  </dd>
-                </div>
-              </dl>
-            </section>
-          ) : (
-            <section className="detail-section evidence-gap">
-              <h4>{citationGap(record.type).heading}</h4>
-              <p>{citationGap(record.type).body}</p>
-            </section>
           )}
-        </>
-      )}
+        </section>
+        <section className="detail-section">
+          <h4>Observed evidence</h4>
+          <p>{record.evidence}</p>
+        </section>
+        <section className="detail-section">
+          <h4>Risk and impact</h4>
+          <p>{record.risk_impact}</p>
+        </section>
+        {detailed && (
+          <>
+            <section className="detail-section confidence-section">
+              <h4>Why this confidence</h4>
+              <div className="confidence-grid">
+                <ConfidenceBar
+                  label="Evidence directness"
+                  value={record.confidence_inputs.evidence_directness}
+                />
+                <ConfidenceBar
+                  label="Source agreement"
+                  value={record.confidence_inputs.source_agreement}
+                />
+                <ConfidenceBar
+                  label="Rule determinism"
+                  value={record.confidence_inputs.rule_determinism}
+                />
+              </div>
+              <p>
+                Confidence is a heuristic built from these three inputs. It describes how direct the
+                evidence is, not a probability that the finding is correct or that the architecture
+                is safe. A rule scores 100% because it is deterministic; that doesn&apos;t make its
+                conclusion right.
+              </p>
+            </section>
 
-      <section className="detail-section recommendation-section">
-        <h4>Recommendation</h4>
-        <p>{record.recommendation}</p>
-        {record.framework_mapping.length > 0 && (
-          <div className="framework-tags">
-            {record.framework_mapping.map((mapping) => (
-              <span key={mapping}>{mapping}</span>
-            ))}
-          </div>
+            {record.citation ? (
+              <section className="detail-section">
+                <h4>Source provenance</h4>
+                <dl className="citation-card">
+                  <div>
+                    <dt>Source</dt>
+                    <dd>
+                      <a
+                        href={record.citation.canonical_url ?? record.citation.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {record.citation.source_edition}
+                      </a>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Section</dt>
+                    <dd>{record.citation.heading_path}</dd>
+                  </div>
+                  <div>
+                    <dt>Retrieved</dt>
+                    <dd>
+                      <time dateTime={record.citation.retrieved_at}>
+                        {new Date(record.citation.retrieved_at).toLocaleDateString("en-US", {
+                          dateStyle: "medium",
+                          timeZone: "UTC",
+                        })}
+                      </time>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Document / chunk</dt>
+                    <dd className="mono">
+                      {record.citation.document_id} · {record.citation.chunk_id ?? "whole document"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Content hash</dt>
+                    <dd className="mono">{record.citation.content_hash}</dd>
+                  </div>
+                  <div>
+                    <dt>Corpus / parser</dt>
+                    <dd className="mono">
+                      {record.citation.corpus_version} · {record.citation.parser_version}
+                    </dd>
+                  </div>
+                  <div className="citation-span">
+                    <dt>Captured passage</dt>
+                    <dd>
+                      <blockquote>{record.citation.exact_text_span}</blockquote>
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+            ) : (
+              <section className="detail-section evidence-gap">
+                <h4>{citationGap(record.type).heading}</h4>
+                <p>{citationGap(record.type).body}</p>
+              </section>
+            )}
+          </>
         )}
-      </section>
+      </div>
 
       {detailed && record.alternatives_considered.length > 0 && (
         <details className="alternatives-card">
@@ -228,15 +229,6 @@ export function FindingDetail({
             Go deeper
           </button>
         )}
-        {onShowArchitecture && (
-          <button
-            className="button secondary"
-            type="button"
-            onClick={() => onShowArchitecture(record.finding_id)}
-          >
-            Show on architecture
-          </button>
-        )}
         <button
           className="button secondary"
           type="button"
@@ -246,6 +238,7 @@ export function FindingDetail({
         </button>
       </div>
       {deeper && onOpenFinding && <DeeperPanel state={deeper} onOpenFinding={onOpenFinding} />}
+      {location}
     </article>
   );
 }

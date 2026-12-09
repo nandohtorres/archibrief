@@ -2367,7 +2367,6 @@ h4 {
   stroke: var(--text-faint);
   stroke-width: 1.5;
   opacity: 0.7;
-  marker-end: url("#architecture-arrow");
 }
 
 .architecture-board[data-selecting] .architecture-edge {
@@ -4375,6 +4374,7 @@ textarea::placeholder {
 }
 
 .review-page .report-frame {
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--redesign-space-3);
   padding-block-start: var(--redesign-space-5);
 }
@@ -4485,6 +4485,155 @@ textarea::placeholder {
   border-top: 1px solid var(--border);
 }
 
+.finding-detail-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.finding-detail-content .recommendation-section {
+  order: 1;
+}
+
+.map-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--redesign-space-1);
+  margin: 0 var(--redesign-space-2) var(--redesign-space-1);
+}
+
+.map-filter > span {
+  padding: 4px var(--redesign-space-1);
+  border: 1px solid var(--focus);
+  border-radius: var(--radius-m);
+  background: var(--accent-tint);
+  color: var(--text);
+  font-size: var(--redesign-type-sm);
+  overflow-wrap: anywhere;
+}
+
+.overview-slot .report-section {
+  padding-inline: var(--redesign-space-2);
+}
+
+.architecture-placement {
+  margin: 0 0 var(--redesign-space-1);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.architecture-scroll-hint {
+  margin: 0;
+  padding: var(--redesign-space-1) var(--redesign-space-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--redesign-type-sm);
+}
+
+.architecture-resource-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--redesign-space-1);
+  padding: var(--redesign-space-1) var(--redesign-space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.architecture-resource-jumps .button {
+  min-height: var(--redesign-phone-target);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+
+[data-review-map] .architecture-canvas {
+  max-width: 100%;
+  padding-inline: 0;
+  overscroll-behavior-inline: contain;
+}
+
+[data-review-map] .architecture-canvas:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+[data-review-map] .architecture-canvas[data-framing] {
+  max-height: min(26rem, 52vh);
+  overflow: auto;
+}
+
+.architecture-node .architecture-node-count {
+  position: absolute;
+  right: 4px;
+  bottom: -8px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: 600 0.7rem/1.2 var(--font-body);
+}
+
+.architecture-node .architecture-node-count[data-has-findings="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.architecture-finding-list button,
+.architecture-list-jump,
+.map-filter .button,
+.finding-map-toggle {
+  min-height: var(--redesign-phone-target);
+}
+
+.architecture-list-jump {
+  margin-top: var(--redesign-space-1);
+}
+
+.finding-architecture {
+  margin-top: var(--redesign-space-3);
+  padding-top: var(--redesign-space-2);
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.finding-architecture h4 {
+  margin: 0 0 var(--redesign-space-1);
+  font-size: var(--redesign-type-base);
+}
+
+.finding-map-toggle {
+  display: none;
+}
+
+[data-finding-map] .architecture-edge {
+  opacity: 0.36;
+}
+
+[data-finding-map] .architecture-node {
+  cursor: default;
+}
+
+[data-finding-map] .architecture-node[data-map-mark="attached"] {
+  border: 3px solid var(--accent);
+  background: var(--accent-tint);
+}
+
+[data-finding-map] .architecture-node[data-map-mark="context"] {
+  border: 2px dashed var(--text-muted);
+}
+
+[data-finding-map] .architecture-node[data-map-mark="other"] {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-review-map] .architecture-node {
+    transition: none;
+  }
+}
+
 .review-page .finding-detail p,
 .review-page .workload-context > p,
 .workload-values {
@@ -4565,6 +4714,24 @@ textarea::placeholder {
 }
 
 @media (max-width: 680px) {
+  .finding-detail-content .recommendation-section {
+    order: 0;
+  }
+
+  .finding-map-toggle {
+    display: inline-flex;
+    margin-bottom: var(--redesign-space-1);
+  }
+
+  .finding-map-content[data-expanded="false"] {
+    display: none;
+  }
+
+  .overview-slot .section-heading-row {
+    flex-wrap: wrap;
+    gap: var(--redesign-space-1);
+  }
+
   .review-dock {
     column-gap: 4px;
   }

@@ -5,6 +5,7 @@ import {
   NODE_WIDTH,
   isArchitectureGraph,
   layoutArchitecture,
+  reviewArchitectureLayout,
   type ArchitectureGraph,
 } from "../../frontend/lib/architecture";
 
@@ -150,5 +151,15 @@ describe("architecture graph (lib/architecture.ts)", () => {
     expect(layout.edges).toHaveLength(2);
     for (const edge of layout.edges)
       expect(edge.path).toMatch(/^M [\d.]+ [\d.]+ C /);
+  });
+
+  it("reuses a layout across report drawings and updates it for a replacement graph", () => {
+    const snapshot = graph();
+    const overview = reviewArchitectureLayout(snapshot);
+    expect(reviewArchitectureLayout(snapshot)).toBe(overview);
+    expect(reviewArchitectureLayout({ ...snapshot, edges: [] }).edges).toEqual(
+      [],
+    );
+    expect(reviewArchitectureLayout(snapshot)).toBe(overview);
   });
 });

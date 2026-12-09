@@ -115,6 +115,12 @@ describe("saved demo selection", () => {
           kind: "not-placed",
         });
       }
+      if (demo.id === "fec-database") {
+        expect(result.placements.get(demo.priority)).toMatchObject({
+          kind: "placed",
+          attachedNodeIds: ["aws_security_group.rds"],
+        });
+      }
     });
   }
 });

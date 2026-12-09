@@ -164,6 +164,18 @@ export interface ArchitectureLayout {
   edges: PlacedEdge[];
 }
 
+const reviewLayouts = new WeakMap<ArchitectureGraph, ArchitectureLayout>();
+
+// The two report drawings share coordinates for each graph snapshot. A refreshed
+// graph can supply new resources and links, and old graphs can be collected.
+export function reviewArchitectureLayout(graph: ArchitectureGraph): ArchitectureLayout {
+  const cached = reviewLayouts.get(graph);
+  if (cached) return cached;
+  const layout = layoutArchitecture(graph);
+  reviewLayouts.set(graph, layout);
+  return layout;
+}
+
 function edgePath(source: PlacedNode, target: PlacedNode): string {
   const sy = source.y + NODE_HEIGHT / 2;
   const ty = target.y + NODE_HEIGHT / 2;

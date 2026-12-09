@@ -1,6 +1,6 @@
 import type { ArchitectureGraph } from "@/lib/architecture";
 import { describeProgress } from "@/lib/progress";
-import { ArchitectureView } from "./architecture-view";
+import { ArchitecturePreview } from "./architecture-view";
 import { LoadingFacts } from "./loading-facts";
 
 interface LiveProgressStepProps {
@@ -52,12 +52,7 @@ export function LiveProgressStep({
         <div className="progress-architecture" aria-label="Architecture">
           <h2>Architecture</h2>
           <p>Mapped from your code. Findings appear on it when the review finishes.</p>
-          <ArchitectureView
-            graph={architecture}
-            findings={[]}
-            onOpenFinding={() => undefined}
-            preview
-          />
+          <ArchitecturePreview graph={architecture} />
         </div>
       )}
       {started && (

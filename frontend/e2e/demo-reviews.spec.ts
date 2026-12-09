@@ -157,8 +157,10 @@ test.describe("demo reviews from saved files", () => {
       "No aws_cloudtrail resource",
     );
 
-    // From a finding back to the diagram.
-    await page.getByRole("button", { name: "Show on architecture" }).click();
+    // The card has its own map and keeps the overview's resource filter.
+    await expect(page.getByRole("region", { name: "Location of this finding" })).toContainText(
+      "s3 bucket cg-cardholder-data-bucket",
+    );
     await expect(bucket).toHaveAttribute("aria-pressed", "true");
   });
 });
