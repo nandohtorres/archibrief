@@ -5286,3 +5286,79 @@ textarea::placeholder {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Review page, round 2: no "What we found" block; the source note is a
+   slim line under the title; the reader switch heads the findings. */
+.review-page .demo-provenance {
+  gap: 2px;
+  margin: var(--redesign-space-1) 0 0;
+  padding: var(--redesign-space-1) var(--redesign-space-2);
+  border-left-width: 3px;
+  font-size: var(--redesign-type-xs);
+  line-height: 1.5;
+}
+
+.review-page .demo-provenance-note {
+  color: var(--text-muted);
+}
+
+.review-page .report-summary {
+  margin-bottom: var(--redesign-space-2);
+}
+
+.findings-content > .reader-switch-row {
+  align-items: center;
+  gap: var(--redesign-space-2);
+  margin-block: 0 var(--redesign-space-3);
+}
+
+.reader-switch-label {
+  color: var(--text-muted);
+  font: 700 var(--redesign-type-xs)/1.4 var(--redesign-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Workload context: left aligned, text across the full card, and the
+   declared values side by side so the card stays short. */
+.review-page .workload-context > :is(h2, p) {
+  max-width: none;
+  margin-inline: 0;
+  text-align: left;
+}
+
+.review-page .workload-context .workload-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--redesign-space-2);
+  margin: var(--redesign-space-2) 0 0;
+}
+
+.review-page .workload-context .workload-values > div,
+.review-page .workload-context .workload-values > div:last-child {
+  display: block;
+  padding: var(--redesign-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.review-page .workload-context .workload-values dt {
+  margin-bottom: 4px;
+  color: var(--accent);
+  font: 700 var(--redesign-type-xs)/1.4 var(--redesign-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 680px) {
+  .review-page .workload-context .workload-values {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.findings-content > .reader-switch-row + * {
+  margin-top: 0;
+  padding-top: 0;
+}
