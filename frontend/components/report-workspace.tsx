@@ -109,6 +109,9 @@ export function ReportWorkspace({
   const [findings, setFindings] = useState<ReportFinding[]>(report.findings.map(withEvidenceLabel));
   const [nodeFilterId, setNodeFilterId] = useState<string | null>(null);
   const [stakeholderNodeId, setStakeholderNodeId] = useState<string | null>(null);
+  // Phones show one finding at a time with a way back to the list (option 1,
+  // 2026-12-10). The review opens on its priority finding, as on desktop.
+  const [mobileDetail, setMobileDetail] = useState(true);
   const [selectedId, setSelectedId] = useState(
     sharedFinding ?? report.findings[0]?.record.finding_id ?? "",
   );
@@ -264,6 +267,24 @@ export function ReportWorkspace({
     [view],
   );
   const summary = reportSummary(findings, report.cost_estimate_tier);
+  const filterCounts = useMemo(() => {
+    const counts: Record<FindingFilter, number> = {
+      all: findings.length,
+      needed: 0,
+      none: 0,
+      unknown: 0,
+      critical: 0,
+      high: 0,
+      medium: 0,
+      low: 0,
+    };
+    for (const finding of findings) {
+      const assessment = assessmentFor(finding);
+      counts[assessment.action] += 1;
+      if (assessment.severity) counts[assessment.severity] += 1;
+    }
+    return counts;
+  }, [findings]);
   // From a stakeholder finding's small map to the full map, with its
   // resource selected there.
   const openFullMap = useCallback((nodeId: string) => {
@@ -651,7 +672,10 @@ export function ReportWorkspace({
             )}
           </div>
 
-          <div className="report-content findings-content">
+          <div
+            className="report-content findings-content"
+            data-mobile-detail={mobileDetail ? "" : undefined}
+          >
             {/* One heading row and one reader switch for both views, so the
                 switch keeps keyboard focus when the view changes (round 4). */}
             <div className="finding-section-heading">
@@ -665,6 +689,18 @@ export function ReportWorkspace({
                 {tabs}
               </div>
             </div>
+            {mobileDetail && (
+              <button
+                type="button"
+                className="mobile-back"
+                onClick={() => {
+                  setMobileDetail(false);
+                  moveFocus(document.getElementById("finding-list-heading"));
+                }}
+              >
+                ← All findings
+              </button>
+            )}
             {view === "technical" ? (
               <div
                 id="technical-panel"
@@ -685,25 +721,31 @@ export function ReportWorkspace({
                       "none",
                       "unknown",
                     ] as FindingFilter[]
-                  ).map((value) => (
-                    <button
-                      className={`finding-filter-${value}`}
-                      type="button"
-                      key={value}
-                      aria-pressed={filter === value}
-                      onClick={() => setFilter(value)}
-                    >
-                      {value === "all"
-                        ? `All (${selection.counts.total})`
-                        : value === "needed"
-                          ? "Action proposed"
-                          : value === "none"
-                            ? "No action proposed"
-                            : value === "unknown"
-                              ? "Unassessed"
-                              : `${value} risk`}
-                    </button>
-                  ))}
+                  )
+                    .filter((value) => value === filter || filterCounts[value] > 0)
+                    .map((value) => (
+                      <button
+                        className={`finding-filter-${value}`}
+                        type="button"
+                        key={value}
+                        aria-pressed={filter === value}
+                        onClick={() => {
+                          setFilter(value);
+                          setMobileDetail(false);
+                        }}
+                      >
+                        {value === "all"
+                          ? "All"
+                          : value === "needed"
+                            ? "Action proposed"
+                            : value === "none"
+                              ? "No action"
+                              : value === "unknown"
+                                ? "Unassessed"
+                                : value[0].toUpperCase() + value.slice(1)}{" "}
+                        <b>{filterCounts[value]}</b>
+                      </button>
+                    ))}
                 </div>
                 <p className="assessment-note">
                   Risk and action assessments are separate from evidence type and confidence. Each
@@ -716,7 +758,10 @@ export function ReportWorkspace({
                       id="finding-search"
                       type="search"
                       value={query}
-                      onChange={(event) => setQuery(event.target.value)}
+                      onChange={(event) => {
+                        setQuery(event.target.value);
+                        setMobileDetail(false);
+                      }}
                       placeholder="Search title, category, or type"
                     />
                   </label>
@@ -725,7 +770,10 @@ export function ReportWorkspace({
                     <select
                       id="finding-sort"
                       value={sort}
-                      onChange={(event) => setSort(event.target.value as FindingSort)}
+                      onChange={(event) => {
+                        setSort(event.target.value as FindingSort);
+                        setMobileDetail(false);
+                      }}
                     >
                       <option value="priority">Action first, then severity</option>
                       <option value="confidence">Confidence: high to low</option>
@@ -775,7 +823,10 @@ export function ReportWorkspace({
                               aria-current={isOpen}
                               aria-expanded={isOpen}
                               aria-controls={isOpen ? "finding-detail" : undefined}
-                              onClick={() => selectFinding(finding.record.finding_id)}
+                              onClick={() => {
+                                selectFinding(finding.record.finding_id);
+                                setMobileDetail(true);
+                              }}
                             >
                               <span className="finding-list-main">
                                 <strong>{finding.record.finding}</strong>
@@ -927,7 +978,10 @@ export function ReportWorkspace({
                   onAsk={askAboutFinding}
                   model={brief}
                   selectedFindingId={openBriefId}
-                  onSelectFinding={setSelectedBriefId}
+                  onSelectFinding={(id) => {
+                    setSelectedBriefId(id);
+                    if (id) setMobileDetail(true);
+                  }}
                   onOpenFullMap={openFullMap}
                   hideHeading
                 />

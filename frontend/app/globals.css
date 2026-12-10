@@ -5683,3 +5683,183 @@ textarea::placeholder {
     border-radius: var(--radius-m);
   }
 }
+
+/* Option 1 · same split, two voices (Fernando, 2026-12-10) ------------- */
+
+/* Engineer filters: one compact row of pills with counts; empty ones hide.
+   Screen only, so print still drops the controls. */
+@media screen {
+  .review-page #technical-panel .finding-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: var(--redesign-space-1) var(--redesign-space-2);
+    border-bottom: 0;
+  }
+
+  .review-page #technical-panel .finding-filters button {
+    min-height: 32px;
+    padding: 4px 12px;
+    font-size: var(--redesign-type-sm);
+  }
+
+  .review-page #technical-panel .finding-filters button b {
+    margin-left: 2px;
+    font: 700 var(--redesign-type-xs) / 1 var(--font-mono);
+  }
+
+  .review-page #technical-panel .assessment-note {
+    margin: 0;
+    padding: 0 var(--redesign-space-2);
+    font-size: var(--redesign-type-xs);
+  }
+
+  .review-page #technical-panel .finding-toolbar {
+    gap: var(--redesign-space-1);
+    padding: var(--redesign-space-1) var(--redesign-space-2);
+    border-bottom: 0;
+    font-size: var(--redesign-type-xs);
+  }
+
+  .review-page #technical-panel .finding-toolbar :is(input, select) {
+    min-height: 36px;
+    /* 16px keeps phones from zooming in on focus. */
+    font-size: var(--redesign-type-base);
+  }
+
+  .review-page #technical-panel .finding-count {
+    margin: 0;
+    padding: 0 var(--redesign-space-2) var(--redesign-space-1);
+    font-size: var(--redesign-type-xs);
+  }
+}
+
+.mobile-back {
+  display: none;
+}
+
+/* Wide screens: the Engineer list uses the same split as the Stakeholder
+   brief. List on the left, the open finding in its own pane. */
+@media screen and (min-width: 900px) {
+  .review-page #technical-panel .evidence-workspace {
+    --brief-list-width: 360px;
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--brief-list-width) minmax(0, 1fr);
+    grid-template-rows: none;
+    height: 640px;
+    overflow: hidden;
+    border-block: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .review-page #technical-panel .finding-list {
+    grid-column: 1;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .review-page #technical-panel .finding-list > li,
+  .review-page #technical-panel .finding-list > li:has(> button[aria-expanded="true"]) {
+    position: static;
+    margin: 0;
+    border-radius: 0;
+    outline: 0;
+  }
+
+  .review-page #technical-panel .finding-list > li::after {
+    display: none;
+  }
+
+  .review-page #technical-panel .finding-list > li > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--redesign-space-1);
+    min-height: 0;
+    padding: 12px var(--redesign-space-2);
+    border-radius: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .review-page #technical-panel .finding-list-main > strong {
+    font-size: var(--redesign-type-sm);
+    line-height: 1.35;
+  }
+
+  .review-page #technical-panel .finding-list > li > button[aria-expanded="true"] {
+    background: var(--accent-tint);
+    box-shadow:
+      inset 4px 0 0 var(--accent),
+      inset 0 0 0 2px var(--accent);
+  }
+
+  .review-page
+    #technical-panel
+    .finding-list
+    > li[data-urgent]
+    > button:not([aria-expanded="true"]) {
+    box-shadow: inset 4px 0 0 var(--critical);
+  }
+
+  .review-page #technical-panel .inline-finding-detail {
+    position: absolute;
+    inset: 0 0 0 var(--brief-list-width);
+    z-index: 1;
+    width: auto;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface);
+  }
+
+  .review-page #technical-panel .inline-finding-detail .workspace-resizer {
+    display: none;
+  }
+
+  .review-page #technical-panel .inline-finding-detail .finding-detail {
+    border-top: 0;
+  }
+}
+
+/* Phones and narrow windows: the list first, then one finding with a way
+   back. Both readers behave the same. */
+@media screen and (max-width: 899px) {
+  .findings-content:not([data-mobile-detail]) :is(.inline-finding-detail, .brief-row-body) {
+    display: none;
+  }
+
+  .findings-content[data-mobile-detail]
+    #technical-panel
+    .finding-list
+    > li:not(:has(> button[aria-expanded="true"])),
+  .findings-content[data-mobile-detail]
+    .stakeholder-brief:has(.brief-row[open])
+    :is(.brief-row:not([open]), .brief-list-group, .brief-counts, .brief-secondary:last-child) {
+    display: none;
+  }
+
+  .findings-content[data-mobile-detail] .mobile-back {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--redesign-phone-target);
+    margin: var(--redesign-space-1) var(--redesign-space-2) 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: 600 var(--redesign-type-sm) / 1.4 inherit;
+    cursor: pointer;
+  }
+}
+
+/* List rows carry severity and action only; category and evidence type
+   stay in the open finding. */
+.review-page #technical-panel .finding-list-main :is(.category-tag, .type-tag) {
+  display: none;
+}

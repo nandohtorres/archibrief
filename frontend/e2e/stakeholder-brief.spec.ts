@@ -119,7 +119,8 @@ test("the stakeholder list starts at Findings and uses the Engineer list width",
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(bank);
-  const engineer = (await page.getByRole("list", { name: "Findings", exact: true }).boundingBox())!;
+  // Both readers use the same split card (option 1, 2026-12-10).
+  const engineer = (await page.locator(".evidence-workspace").boundingBox())!;
   await page.getByRole("tab", { name: "Stakeholder" }).click();
   const brief = page.locator(".stakeholder-brief");
   await expect(page.locator("#finding-list-heading")).toHaveText("Findings");
