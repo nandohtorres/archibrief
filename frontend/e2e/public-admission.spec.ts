@@ -10,8 +10,9 @@ const REVIEW_ID = "12345678-1234-4234-8234-123456789abc";
 async function reservation(
   page: Page,
   url: string,
-  options: { quota?: boolean; version?: boolean } = {},
+  options: { quota?: boolean; version?: boolean; reviewId?: string } = {},
 ) {
+  const reviewId = options.reviewId ?? REVIEW_ID;
   await page.route("**/mock-api/uploads", async (route) => {
     const request = route.request().postDataJSON();
     expect(request.archive_size).toBeGreaterThan(0);
@@ -24,8 +25,8 @@ async function reservation(
         options.quota
           ? { error: "upload_limit_reached" }
           : {
-              reviewId: REVIEW_ID,
-              archiveKey: `uploads/${REVIEW_ID}/archive.tar`,
+              reviewId: reviewId,
+              archiveKey: `uploads/${reviewId}/archive.tar`,
               uploadUrl: `${url}/mock-api/bound-upload`,
               uploadMethod: "PUT",
               uploadHeaders: {
@@ -52,27 +53,27 @@ async function reservation(
   });
   await page.route("**/mock-api/reviews", async (route) => {
     const request = route.request().postDataJSON();
-    expect(request.review_id).toBe(REVIEW_ID);
+    expect(request.review_id).toBe(reviewId);
     expect(request.archive_version_id).toBe("fixture-version");
     expect(route.request().headers()["x-review-write-token"]).toBe("w".repeat(43));
     await route.fulfill({
       status: 202,
       contentType: "application/json",
-      body: JSON.stringify({ reviewId: REVIEW_ID, status: "pending" }),
+      body: JSON.stringify({ reviewId: reviewId, status: "pending" }),
     });
   });
-  await page.route(`**/mock-api/reviews/${REVIEW_ID}`, async (route) => {
+  await page.route(`**/mock-api/reviews/${reviewId}`, async (route) => {
     expect(route.request().headers()["x-review-read-token"]).toBe("r".repeat(43));
     await route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({ ...fixtureReport, review_id: REVIEW_ID }),
+      body: JSON.stringify({ ...fixtureReport, review_id: reviewId }),
     });
   });
   await page.route("**/mock-api/reviews/*/questions", (route) =>
     route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
-        review_id: REVIEW_ID,
+        review_id: reviewId,
         questions: [],
         suggested: [],
         questions_remaining: 5,
@@ -193,9 +194,11 @@ test("quota rejection does not upload or dispatch a review", async ({ page }) =>
   });
   await fill(page);
   await page.getByRole("button", { name: "Start review" }).click();
-  await expect(
-    page.getByText("Today's upload allowance is used up. Please try again tomorrow."),
-  ).toBeVisible();
+  const notice = page
+    .getByRole("alert")
+    .filter({ hasText: "Today's upload allowance is used up." });
+  await expect(notice).toBeInViewport();
+  await expect(notice).toBeFocused();
   expect(uploaded).toBe(false);
 });
 
@@ -427,4 +430,89 @@ test("a review can't start until the regulatory question is answered", async ({ 
   expect((await request).postDataJSON().baseline_answers).toEqual({
     regulatory_data_residency: "Yes. Applicable: PCI-DSS.",
   });
+});
+
+test("three concurrent tabs keep their own reviews when one has to retry the upload", async ({
+  context,
+}) => {
+  const ids = [
+    REVIEW_ID,
+    "12345678-1234-4234-8234-123456789abd",
+    "12345678-1234-4234-8234-123456789abe",
+  ];
+  const tabs = await Promise.all(ids.map(() => context.newPage()));
+  const nonces = ids.map(() => [] as string[]);
+  const submissions = ids.map(() => [] as string[]);
+  let firstUploadBusy = true;
+  await Promise.all(
+    tabs.map(async (page, index) => {
+      await mockTurnstile(page);
+      await reservation(page, PUBLIC_URL, { reviewId: ids[index] });
+      page.on("request", (request) => {
+        if (request.url().endsWith("/mock-api/uploads")) {
+          nonces[index].push(request.postDataJSON().client_request_id);
+        }
+        if (request.url().endsWith("/mock-api/reviews")) {
+          submissions[index].push(request.postDataJSON().review_id);
+        }
+      });
+      if (index === 1) {
+        await page.route("**/mock-api/uploads", async (route) => {
+          if (!firstUploadBusy) return route.fallback();
+          firstUploadBusy = false;
+          await route.fulfill({ status: 503, json: { error: "admission_busy" } });
+        });
+      }
+      await fill(page);
+      await page.getByLabel("Report name").fill(`Tab ${index + 1}`);
+    }),
+  );
+
+  await Promise.all(tabs.map((page) => page.getByRole("button", { name: "Start review" }).click()));
+  const busy = tabs[1].getByRole("alert").filter({ hasText: "Reviews are busy right now." });
+  await expect(busy).toBeInViewport();
+  await expect(busy).toBeFocused();
+  await expect(tabs[1].getByLabel("Report name")).toHaveValue("Tab 2");
+  await expect(tabs[1].getByLabel("Workload brief")).not.toHaveValue("");
+  await tabs[1].getByRole("button", { name: "Start review" }).click();
+
+  await Promise.all(
+    tabs.map(async (page, index) => {
+      await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`[?&]review=${ids[index]}$`));
+    }),
+  );
+  expect(submissions).toEqual(ids.map((id) => [id]));
+  expect(nonces.map((items) => items.length)).toEqual([1, 2, 1]);
+  expect(nonces[1][0]).toBe(nonces[1][1]);
+  expect(new Set(nonces.flat()).size).toBe(3);
+});
+
+test("a busy review admission preserves the uploaded archive and request", async ({ page }) => {
+  await mockTurnstile(page);
+  await reservation(page, PUBLIC_URL);
+  const bodies: unknown[] = [];
+  let uploads = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/mock-api/bound-upload")) uploads++;
+  });
+  await page.route("**/mock-api/reviews", async (route) => {
+    bodies.push(route.request().postDataJSON());
+    if (bodies.length === 1) {
+      await route.fulfill({ status: 503, json: { error: "admission_busy" } });
+    } else {
+      await route.fallback();
+    }
+  });
+  await fill(page);
+  const start = page.getByRole("button", { name: "Start review" });
+  await start.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Reviews are busy right now." }),
+  ).toBeFocused();
+  await start.click();
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  expect(uploads).toBe(1);
+  expect(bodies).toHaveLength(2);
+  expect(bodies[0]).toEqual(bodies[1]);
 });

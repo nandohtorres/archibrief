@@ -16,8 +16,14 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from backend.shared.admission import AdmissionDenied, positive_setting, request_digest
-from backend.shared.clients import DynamoDBClient, DynamoDBTransactionClient, TransactionCanceled
+from backend.shared.admission import (
+    AdmissionDenied,
+    admission_response_status,
+    positive_setting,
+    request_digest,
+    write_reservation,
+)
+from backend.shared.clients import DynamoDBClient, TransactionCanceled
 from backend.shared.http import JSON_HEADERS, api_handler
 from backend.shared.public_access import (
     public_enabled,
@@ -57,8 +63,11 @@ def reserve_upload(event: dict, payload: dict) -> dict:
     visitor = visitor_key(event)
     claim_key = {"counterKey": f"upload-grant#{visitor}#{token_hash(nonce)}"}
     digest_id = request_digest({"archive_size": size, "archive_sha256": digest})
-    existing = DynamoDBClient(table_name=table).get_item(claim_key, consistent=True)
-    if existing:
+
+    def recover_grant() -> dict | None:
+        existing = DynamoDBClient(table_name=table).get_item(claim_key, consistent=True)
+        if existing is None:
+            return None
         if existing.get("digest") != digest_id:
             raise AdmissionDenied("operation_conflict")
         review = DynamoDBClient(table_name=reviews).get_item(
@@ -67,6 +76,9 @@ def reserve_upload(event: dict, payload: dict) -> dict:
         if not review or not review_is_live(review):
             raise AdmissionDenied("upload_expired")
         return _grant_response(review, nonce, secret, bucket, recovered=True)
+
+    if (existing_grant := recover_grant()) is not None:
+        return existing_grant
     verify_upload_challenge(event, payload.get("turnstile_token", ""))
     now = int(time.time())
     day = datetime.fromtimestamp(now, UTC).strftime("%Y%m%d")
@@ -138,9 +150,15 @@ def reserve_upload(event: dict, payload: dict) -> dict:
             }
         )
     try:
-        DynamoDBTransactionClient().transact_write(actions)
-    except TransactionCanceled:
-        raise AdmissionDenied("upload_limit_reached") from None
+        write_reservation(actions)
+    except TransactionCanceled as exc:
+        if "ConditionalCheckFailed" in exc.reasons[:2]:
+            if (existing_grant := recover_grant()) is not None:
+                return existing_grant
+            raise AdmissionDenied("operation_in_progress") from None
+        if "ConditionalCheckFailed" in exc.reasons[2:]:
+            raise AdmissionDenied("upload_limit_reached") from None
+        raise AdmissionDenied("admission_unavailable") from None
     return _grant_response(review, nonce, secret, bucket)
 
 
@@ -247,15 +265,4 @@ def handler(event: dict, _context: object) -> dict:
             400, {"error": str(exc) if isinstance(exc, ValueError) else "invalid request"}
         )
     except AdmissionDenied as exc:
-        status = (
-            403
-            if exc.code in {"public_access_closed", "challenge_required", "challenge_rejected"}
-            else 429
-        )
-        if exc.code == "operation_conflict":
-            status = 409
-        if exc.code == "upload_expired":
-            status = 410
-        if exc.code in {"admission_unavailable", "challenge_unavailable"}:
-            status = 503
-        return response(status, {"error": exc.code})
+        return response(admission_response_status(exc.code), {"error": exc.code})

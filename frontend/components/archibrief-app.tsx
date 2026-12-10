@@ -16,6 +16,7 @@ import {
   getApiBaseUrl,
   requestUpload,
   requiresFreshUpload,
+  returnsToSubmission,
   submitReview,
   uploadArchiveToS3,
 } from "@/lib/api";
@@ -112,8 +113,15 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
   // Each screen starts at the top; otherwise opening the sample from far
   // down the landing page left the report scrolled to its middle.
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [screen]);
+    const notice =
+      screen === "submission" && submitNotice ? document.getElementById("submission-notice") : null;
+    if (notice) {
+      notice.focus({ preventScroll: true });
+      notice.scrollIntoView({ block: "center", behavior: "instant" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [screen, submitNotice]);
 
   // Only a visitor's own choice changes the page and is saved, so mounting
   // never re-applies (and re-animates) the theme the page already has.
@@ -299,8 +307,8 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
       setProgressMode("live");
       setScreen("progress");
     } catch (error) {
-      if (requiresFreshUpload(error)) {
-        // Preserve the form values so the visitor can submit again.
+      if (returnsToSubmission(error)) {
+        // Keep the form visible and reuse its binding after temporary contention.
         setSubmitNotice(error.message);
         setScreen("submission");
         return;

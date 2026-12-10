@@ -166,3 +166,115 @@ def test_retry_recovers_uploaded_version_after_lost_s3_response(monkeypatch):
     assert recovered["statusCode"] == 200, recovered
     assert json.loads(recovered["body"])["uploadedVersionId"] == version
     assert json.loads(recovered["body"])["uploadUrl"] == ""
+
+
+@mock_aws
+def test_upload_conflict_retries_after_one_challenge_and_uses_one_slot(monkeypatch):
+    from backend.shared import admission
+    from backend.shared.clients import DynamoDBTransactionClient, TransactionCanceled
+
+    _configure(monkeypatch)
+    boto3.client("s3").create_bucket(Bucket="archibrief-dev-reports")
+    attempts, tokens = [], []
+    write = DynamoDBTransactionClient.transact_write
+    monkeypatch.setattr(admission.time, "sleep", lambda _delay: None)
+    monkeypatch.setattr(
+        uploads, "verify_upload_challenge", lambda event, token: tokens.append(token)
+    )
+
+    def conflict_once(client, actions):
+        attempts.append(actions)
+        if len(attempts) == 1:
+            raise TransactionCanceled(["None", "None", "TransactionConflict", "None"])
+        write(client, actions)
+
+    monkeypatch.setattr(DynamoDBTransactionClient, "transact_write", conflict_once)
+    result = handler(
+        _event(
+            {
+                "archive_size": 100,
+                "archive_sha256": "a" * 64,
+                "client_request_id": "0b5f2f6e-3c5d-4c43-9f0f-6e0f4ac4b2f1",
+                "turnstile_token": "fixture",
+            }
+        ),
+        None,
+    )
+
+    assert result["statusCode"] == 200
+    assert tokens == ["fixture"]
+    assert len(attempts) == 2 and attempts[0] is attempts[1]
+    counters = boto3.resource("dynamodb").Table("counters").scan()["Items"]
+    assert sorted(item["requests"] for item in counters if "requests" in item) == [1, 1]
+
+
+@pytest.mark.parametrize(
+    "reason,error,status,attempt_count",
+    [
+        ("TransactionConflict", "admission_busy", 503, 3),
+        ("ConditionalCheckFailed", "upload_limit_reached", 429, 1),
+        ("Unknown", "admission_unavailable", 503, 1),
+    ],
+)
+@mock_aws
+def test_upload_only_reports_quota_for_a_failed_allowance_condition(
+    monkeypatch, reason, error, status, attempt_count
+):
+    from backend.shared import admission
+    from backend.shared.clients import DynamoDBTransactionClient, TransactionCanceled
+
+    _configure(monkeypatch)
+    attempts = []
+    monkeypatch.setattr(admission.time, "sleep", lambda _delay: None)
+
+    def reject(client, actions):
+        attempts.append(actions)
+        raise TransactionCanceled(["None", "None", reason, "None"])
+
+    monkeypatch.setattr(DynamoDBTransactionClient, "transact_write", reject)
+    result = handler(
+        _event(
+            {
+                "archive_size": 100,
+                "archive_sha256": "a" * 64,
+                "client_request_id": "0b5f2f6e-3c5d-4c43-9f0f-6e0f4ac4b2f1",
+            }
+        ),
+        None,
+    )
+    assert result["statusCode"] == status
+    assert json.loads(result["body"])["error"] == error
+    assert len(attempts) == attempt_count
+    assert not boto3.resource("dynamodb").Table("counters").scan()["Items"]
+
+
+@mock_aws
+def test_upload_recovers_a_grant_won_by_the_same_request_in_another_tab(monkeypatch):
+    from backend.shared.clients import DynamoDBTransactionClient, TransactionCanceled
+
+    _configure(monkeypatch)
+    boto3.client("s3").create_bucket(Bucket="archibrief-dev-reports")
+    write = DynamoDBTransactionClient.transact_write
+
+    def competing_request_wins(client, actions):
+        write(client, actions)
+        raise TransactionCanceled(
+            ["ConditionalCheckFailed", "ConditionalCheckFailed", "None", "None"]
+        )
+
+    monkeypatch.setattr(
+        DynamoDBTransactionClient, "transact_write", competing_request_wins
+    )
+    payload = {
+        "archive_size": 100,
+        "archive_sha256": "a" * 64,
+        "client_request_id": "0b5f2f6e-3c5d-4c43-9f0f-6e0f4ac4b2f1",
+    }
+    first = handler(_event(payload), None)
+    second = handler(_event(payload), None)
+    assert first["statusCode"] == second["statusCode"] == 200
+    assert (
+        json.loads(first["body"])["reviewId"] == json.loads(second["body"])["reviewId"]
+    )
+    counters = boto3.resource("dynamodb").Table("counters").scan()["Items"]
+    assert sorted(item["requests"] for item in counters if "requests" in item) == [1, 1]

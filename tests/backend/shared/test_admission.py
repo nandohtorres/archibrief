@@ -188,3 +188,52 @@ def test_post_midnight_replay_and_new_dispatch_stay_in_original_day(counters, cl
     clock.now += 172800
     with pytest.raises(AdmissionDenied):
         reserve_operation({**review, "ttl": int(clock.now) + 3600}, "deeper:two", {}, 10)
+
+
+def test_review_conflict_retries_same_reservation_once_and_charges_once(counters, monkeypatch):
+    from backend.shared.clients import DynamoDBTransactionClient, TransactionCanceled
+
+    attempts, delays = [], []
+    write = DynamoDBTransactionClient.transact_write
+    monkeypatch.setattr(admission.time, "sleep", delays.append, raising=False)
+
+    def conflict_once(client, actions):
+        attempts.append(actions)
+        if len(attempts) == 1:
+            raise TransactionCanceled(["None", "None", "TransactionConflict", "None", "None"])
+        write(client, actions)
+
+    monkeypatch.setattr(DynamoDBTransactionClient, "transact_write", conflict_once)
+    assert reserve_operation(_review(), "initial", {"input": "a"}, 450000)
+    assert len(attempts) == 2 and attempts[0] is attempts[1]
+    assert len(delays) == 1 and 0 < delays[0] <= 0.04
+    global_counter = counters.get_item(Key={"counterKey": "paid#global#20261231"})["Item"]
+    assert global_counter["spent"] == 450000
+    assert global_counter["requests"] == 1
+
+
+@pytest.mark.parametrize(
+    "reason,expected,attempt_count",
+    [
+        ("TransactionConflict", "admission_busy", 3),
+        ("ConditionalCheckFailed", "paid_limit_reached", 1),
+        ("Unknown", "admission_unavailable", 1),
+    ],
+)
+def test_failed_transaction_does_not_charge_or_confuse_quota(
+    counters, monkeypatch, reason, expected, attempt_count
+):
+    from backend.shared.clients import DynamoDBTransactionClient, TransactionCanceled
+
+    attempts = []
+    monkeypatch.setattr(admission.time, "sleep", lambda _delay: None, raising=False)
+
+    def fail(client, actions):
+        attempts.append(actions)
+        raise TransactionCanceled(["None", "None", reason, "None", "None"])
+
+    monkeypatch.setattr(DynamoDBTransactionClient, "transact_write", fail)
+    with pytest.raises(AdmissionDenied, match=expected):
+        reserve_operation(_review(), "initial", {}, 450000)
+    assert len(attempts) == attempt_count
+    assert counters.scan()["Items"] == []
