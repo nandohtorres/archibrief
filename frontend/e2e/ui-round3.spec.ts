@@ -99,8 +99,15 @@ for (const width of [1440, 390]) {
       // Round 4: the switch sits on the Findings heading row, to its right.
       const heading = (await page.locator("#finding-list-heading").boundingBox())!;
       const row = (await switcher.boundingBox())!;
-      expect(row.x).toBeGreaterThan(heading.x + heading.width);
-      expect(Math.abs(row.y + row.height / 2 - (heading.y + heading.height / 2))).toBeLessThan(12);
+      if (width > 680) {
+        expect(row.x).toBeGreaterThan(heading.x + heading.width);
+        expect(Math.abs(row.y + row.height / 2 - (heading.y + heading.height / 2))).toBeLessThan(
+          12,
+        );
+      } else {
+        // On phones the switch wraps below the heading.
+        expect(row.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
+      }
 
       const engineer = page.locator(".finding-list > li");
       const selectedEngineer = page.locator(".finding-list > li:has(> button[aria-expanded=true])");
