@@ -288,11 +288,12 @@ def test_real_trivy_over_the_result_bound(tmp_path) -> None:
     scan_list = extract_archive(str(archive), str(tmp_path / "scan"))
     scanner = scan_files(str(tmp_path / "scan"), sorted(scan_list), TRIVY)
     assert scanner["status"] == "ok"
-    assert len(scanner["results"]) > MAX_RESULTS
-    assert scanner["results_total"] == len(scanner["results"])
-    assert scanner["truncated"] is False
+    assert len(scanner["results"]) == MAX_RESULTS
+    assert scanner["results_total"] > MAX_RESULTS
+    assert scanner["results_dropped"] == scanner["results_total"] - MAX_RESULTS
+    assert scanner["truncated"] is True
     findings = [f.finding for f in run_rules(parsed, "b", scanner=scanner)]
-    disclosed = any("truncat" in k for k in scanner)
+    disclosed = f"{scanner['results_dropped']} scanner results not shown" in findings
     kept_rds = any("ledger" in f and "publicly accessible" in f for f in findings)
     assert disclosed and kept_rds, (
         f"truncation disclosed: {disclosed}; public RDS finding kept: {kept_rds}"

@@ -1700,13 +1700,18 @@ def run_rules(
             else:
                 findings.append(finding)
         if scanner.get("truncated", False):
+            dropped = scanner.get("results_dropped")
+            title = (
+                f"{dropped} scanner {'result' if dropped == 1 else 'results'} not shown"
+                if type(dropped) is int and dropped > 0
+                else "Some scanner results are not shown"
+            )
             findings.append(
                 _finding(
                     review_id,
                     FindingCategory.OBSERVABILITY,
-                    "Trivy results were truncated; ArchiBrief's own rules also ran",
-                    f"Retained {len(scanner.get('results', []))} of "
-                    f"{scanner.get('results_total', 'unknown')} trusted scanner results",
+                    title,
+                    "The scanner output reached its size limit. ArchiBrief's own rules also ran.",
                     "Scanner-only issues may be omitted; this is not a complete scan.",
                     "Review a smaller configuration slice to obtain complete scanner coverage.",
                     [],
