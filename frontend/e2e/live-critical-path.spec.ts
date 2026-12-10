@@ -249,7 +249,10 @@ test.describe("live critical path (mocked network)", () => {
       "a finished run replaces the button with its inline results",
     ).toHaveCount(0);
     await page.getByRole("tab", { name: /^Stakeholder/ }).click();
-    await expect(page.getByText("Durable deeper bucket assessment", { exact: true })).toBeVisible();
+    // The wide detail pane repeats the title visually; the row heading is the real one.
+    await expect(
+      page.getByRole("heading", { name: "Durable deeper bucket assessment", exact: true }),
+    ).toBeVisible();
     await page.reload();
     await expect(page.locator(".finding-list > li")).toHaveCount(fixtureReport.findings.length + 1);
     const download = page.waitForEvent("download");
