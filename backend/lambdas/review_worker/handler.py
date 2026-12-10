@@ -358,7 +358,21 @@ def handler(event: dict, context: object) -> dict:
                     runtime_session_id=f"archibrief-review-session-{review_id}-0",
                 )
                 if agent.get("status") == "admission_denied":
-                    return _fail(table, review_id, "scope_manifest_required")
+                    # Log why, so a denied paid call is never silent again.
+                    print(
+                        json.dumps(
+                            {
+                                "event": "runtime_admission_denied",
+                                "review_id": review_id,
+                                "code": agent.get("code"),
+                            }
+                        )
+                    )
+                    # Keep the runtime's own reason (for example
+                    # analysis_budget_unavailable) instead of a scope message.
+                    return _fail(
+                        table, review_id, agent.get("code") or "analysis_budget_unavailable"
+                    )
                 model_outcome = agent.get("model_outcome", "completed")
                 budget_reason = agent.get("budget_reason")
             except AdmissionDenied as exc:

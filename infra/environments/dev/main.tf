@@ -160,7 +160,7 @@ module "api_gateway" {
     visitor_daily_requests  = 30
     review_budget           = 1000000
     review_requests         = 10
-    initial_reserve         = 400000
+    initial_reserve         = 450000
     deeper_reserve          = 200000
   }
   upload_limits = {

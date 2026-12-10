@@ -74,7 +74,7 @@ variable "paid_limits" {
     visitor_daily_requests  = 30
     review_budget           = 1000000
     review_requests         = 20
-    initial_reserve         = 400000
+    initial_reserve         = 450000
     deeper_reserve          = 200000
   }
 }

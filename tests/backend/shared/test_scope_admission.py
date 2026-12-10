@@ -77,7 +77,7 @@ def test_forged_payload_or_reference_is_not_admitted(operation, field, value):
 
 
 @pytest.mark.parametrize("field,value", [
-    ("released", True), ("ttl", 1), ("cost", 400001),
+    ("released", True), ("ttl", 1), ("cost", 450001),
     ("runtime_payload_sha256", "0" * 64),
 ])
 def test_released_expired_overbudget_or_rebound_receipt_stops_dispatch(operation, field, value):

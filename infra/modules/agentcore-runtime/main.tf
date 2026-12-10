@@ -106,7 +106,9 @@ data "aws_iam_policy_document" "agentcore_execution" {
     condition {
       test     = "ForAllValues:StringLike"
       variable = "dynamodb:LeadingKeys"
-      values   = ["operation#*"]
+      # paid#* is read-only: authorize_payload checks the review's budget
+      # counters are still funded before any paid call (PR #95).
+      values = ["operation#*", "paid#*"]
     }
   }
   statement {

@@ -133,7 +133,7 @@ def handler(event: dict, _context: object) -> dict:
             review,
             "initial",
             payload,
-            positive_setting("INITIAL_RESERVE_MICRO_USD", 400000),
+            positive_setting("INITIAL_RESERVE_MICRO_USD", 450000),
         )
     except AdmissionDenied as exc:
         return response(409 if "operation" in exc.code else 429, {"error": exc.code})

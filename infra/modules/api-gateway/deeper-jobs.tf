@@ -35,6 +35,16 @@ data "aws_iam_policy_document" "deeper_worker" {
     }
   }
   statement {
+    # Read-only: the funding check reads the review's budget counters.
+    actions   = ["dynamodb:GetItem"]
+    resources = [var.usage_counters_table_arn]
+    condition {
+      test     = "ForAllValues:StringLike"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["paid#*"]
+    }
+  }
+  statement {
     actions   = ["dynamodb:GetItem"]
     resources = [var.reviews_table_arn]
   }
