@@ -5924,17 +5924,17 @@ textarea::placeholder {
 /* A more compact New review pill on the home and submit pages. Review pages
    keep their round phone button. */
 .redesign-site-header:not(.review-dock) .header-new-review {
-  height: 32px;
-  min-height: 32px;
-  padding-inline: 12px;
-  font-size: var(--redesign-type-sm);
+  height: 34px;
+  min-height: 34px;
+  padding-inline: 14px;
+  font-size: 15px;
 }
 
 @media (max-width: 680px) {
   .redesign-site-header:not(.review-dock) .header-new-review {
     height: 44px;
     min-height: 44px;
-    padding: 6px 4px;
+    padding: 3px 2px;
     border-color: transparent;
     background-clip: content-box;
   }
