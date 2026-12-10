@@ -95,17 +95,19 @@ for (const width of [1440, 390]) {
       const switcher = page.locator(
         ".findings-content .finding-section-heading .reader-switch-row",
       );
-      await expect(switcher).toHaveCSS("padding-top", "24px");
+      await expect(switcher).toBeVisible();
+      // Round 4: the switch sits on the Findings heading row, to its right.
+      const heading = (await page.locator("#finding-list-heading").boundingBox())!;
       const row = (await switcher.boundingBox())!;
-      const label = (await switcher.locator(".reader-switch-label").boundingBox())!;
-      const tabs = (await switcher.getByRole("tablist").boundingBox())!;
-      expect(Math.abs(label.x + tabs.x + tabs.width - 2 * row.x - row.width)).toBeLessThan(2);
+      expect(row.x).toBeGreaterThan(heading.x + heading.width);
+      expect(Math.abs(row.y + row.height / 2 - (heading.y + heading.height / 2))).toBeLessThan(12);
 
       const engineer = page.locator(".finding-list > li");
       const selectedEngineer = page.locator(".finding-list > li:has(> button[aria-expanded=true])");
       await expect(selectedEngineer).toHaveCount(1);
-      await expect(selectedEngineer).toHaveCSS("outline-width", "2px");
-      await expect(selectedEngineer).toHaveCSS("outline-offset", "-2px");
+      expect(
+        await selectedEngineer.evaluate((el) => getComputedStyle(el, "::after").borderTopWidth),
+      ).toBe("2px");
       await expect(selectedEngineer.locator(":scope > button")).toHaveCSS(
         "box-shadow",
         /5px 0px 0px 0px inset/,
@@ -137,8 +139,9 @@ for (const width of [1440, 390]) {
       await nextBriefSummary.focus();
       await nextBriefSummary.press("Enter");
       await expect(nextBrief).toHaveAttribute("open", "");
-      await expect(nextBrief).toHaveCSS("outline-width", "2px");
-      await expect(nextBrief).toHaveCSS("outline-offset", "-2px");
+      expect(await nextBrief.evaluate((el) => getComputedStyle(el, "::after").borderTopWidth)).toBe(
+        "2px",
+      );
       await expect(nextBrief.locator(".brief-row-body")).toBeVisible();
       const firstSummary = brief.first().locator(":scope > summary");
       await firstSummary.focus();

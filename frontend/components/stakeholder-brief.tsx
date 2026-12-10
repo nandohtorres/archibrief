@@ -2,7 +2,7 @@
 // Most serious first, one expandable row per finding. No prices: each
 // row carries a qualitative commitment tier from lib/stakeholder-brief.ts.
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import type { ReportFinding, ReviewReport, Severity } from "@/lib/contracts";
 import type { ReviewerNote } from "@/lib/demos";
 import { actionLabels, assessmentFor } from "@/lib/assessment";
@@ -42,8 +42,8 @@ interface StakeholderBriefProps {
   titled?: boolean;
   selectedFindingId?: string | null;
   onSelectFinding: (findingId: string | null) => void;
-  // The reader switch, shown beside the Findings heading.
-  headerAction?: ReactNode;
+  // The page shows one shared Findings heading above both reader views.
+  hideHeading?: boolean;
 }
 
 const SEVERITY_BARS: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1 };
@@ -278,7 +278,7 @@ export function StakeholderBrief({
   titled = false,
   selectedFindingId,
   onSelectFinding,
-  headerAction,
+  hideHeading = false,
 }: StakeholderBriefProps) {
   const root = useRef<HTMLDivElement>(null);
   // Printing shows every row expanded, then puts the rows back.
@@ -315,10 +315,11 @@ export function StakeholderBrief({
   });
   return (
     <div className="stakeholder-brief" ref={root}>
-      <div className="finding-section-heading">
-        <h2>Findings</h2>
-        {headerAction}
-      </div>
+      {!hideHeading && (
+        <div className="finding-section-heading">
+          <h2>Findings</h2>
+        </div>
+      )}
 
       {model.rows.length > 0 && (
         <div className="guided-findings brief-findings">

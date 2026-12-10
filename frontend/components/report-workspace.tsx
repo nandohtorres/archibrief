@@ -644,6 +644,19 @@ export function ReportWorkspace({
           </div>
 
           <div className="report-content findings-content">
+            {/* One heading row and one reader switch for both views, so the
+                switch keeps keyboard focus when the view changes (round 4). */}
+            <div className="finding-section-heading">
+              <h2 id="finding-list-heading" tabIndex={-1}>
+                Findings
+              </h2>
+              <div className="reader-switch-row">
+                <span className="reader-switch-label" aria-hidden="true">
+                  Read as
+                </span>
+                {tabs}
+              </div>
+            </div>
             {view === "technical" ? (
               <div
                 id="technical-panel"
@@ -652,17 +665,6 @@ export function ReportWorkspace({
                 tabIndex={0}
               >
                 <h2 className="report-print-only">Engineer report</h2>
-                <div className="finding-section-heading">
-                  <h2 id="finding-list-heading" tabIndex={-1}>
-                    Findings
-                  </h2>
-                  <div className="reader-switch-row">
-                    <span className="reader-switch-label" aria-hidden="true">
-                      Read as
-                    </span>
-                    {tabs}
-                  </div>
-                </div>
                 <div className="finding-filters" aria-label="Filter findings">
                   {(
                     [
@@ -918,14 +920,7 @@ export function ReportWorkspace({
                   model={brief}
                   selectedFindingId={openBriefId}
                   onSelectFinding={setSelectedBriefId}
-                  headerAction={
-                    <div className="reader-switch-row">
-                      <span className="reader-switch-label" aria-hidden="true">
-                        Read as
-                      </span>
-                      {tabs}
-                    </div>
-                  }
+                  hideHeading
                 />
               </div>
             )}
