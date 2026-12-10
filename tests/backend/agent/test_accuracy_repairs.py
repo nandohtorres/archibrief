@@ -362,3 +362,215 @@ def test_one_authoritative_dlq_number_survives_and_sibling_findings_are_not_lost
             "432000 s" in f["recommendation"] for f in result["reasoned_findings"]
         )
     assert "dlq_retention_owned_by_rule" in result["dropped_model_findings"][0]
+
+
+def test_supported_object_lock_detection_survives_with_all_model_advice_withheld(
+    tmp_path,
+):
+    from dataclasses import asdict
+
+    from backend.chat.context import build_review_context
+    from backend.lambdas.ingest.handler import parse_terraform_files
+    from backend.lambdas.rule_engine.resource_summary import build_resource_summary
+    from backend.shared.models.finding import FIX_WITHHELD_NOTE, Finding
+    from backend.shared.report import build_review_report
+
+    config = tmp_path / "main.tf"
+    config.write_text(
+        'resource "aws_s3_bucket" "records" { object_lock_enabled = false }',
+        encoding="utf-8",
+    )
+    summary = build_resource_summary(asdict(parse_terraform_files([str(config)])))
+    item = _valid_finding_item(
+        category="recovery",
+        finding="Object Lock is disabled for aws_s3_bucket.records.",
+        exact_quote="Object Lock protects records. WITHHELD_QUOTE",
+        risk_impact="WITHHELD_IMPACT",
+        recommendation="Recreate the S3 bucket to enable Object Lock. WITHHELD_ACTION",
+        plain={**_PLAIN, "action": "WITHHELD_PLAIN", "title": "WITHHELD_TITLE"},
+        alternatives_considered=[
+            {"option": "WITHHELD_OPTION", "reason_rejected": "Unused"}
+        ],
+        declared_detection={
+            "id": "s3_object_lock_disabled",
+            "resource": "aws_s3_bucket.records",
+        },
+    )
+    unverified = []
+    accepted, errors = verify_model_findings(
+        [item],
+        "r1",
+        "offline",
+        "c1",
+        [_chunk("chunk-a", item["exact_quote"])],
+        None,
+        terraform_resources=summary,
+        unverified=unverified,
+    )
+
+    assert not errors and not unverified
+    (record,) = accepted
+    assert record.remediation_withheld and record.recommendation == FIX_WITHHELD_NOTE
+    assert record.citation is None and record.plain is None
+    assert record.alternatives_considered == []
+    assert "object_lock_enabled = false on aws_s3_bucket.records" in record.evidence
+    ledger = {"review_id": "r1", "findings": [record.model_dump(mode="json")]}
+    report = build_review_report({"reviewId": "r1"}, ledger)
+    assert report["findings"][0]["independent_check"] == "fix-needs-confirmation"
+    assert report["findings"][0]["assessment"]["action"] == "unknown"
+    assert Finding.model_validate(ledger["findings"][0]).remediation_withheld
+    assert "WITHHELD_" not in str(report)
+    assert "WITHHELD_" not in build_review_context(ledger).cached_text()
+
+
+@pytest.mark.parametrize("observed", [True, "not configured", "unknown", 0, None])
+def test_unsupported_object_lock_claim_stays_unverified_for_unproven_setting(observed):
+    item = _valid_finding_item(
+        category="recovery",
+        finding="Object Lock is disabled for aws_s3_bucket.records.",
+        recommendation="Recreate the S3 bucket to enable Object Lock.",
+        declared_detection={
+            "id": "s3_object_lock_disabled",
+            "resource": "aws_s3_bucket.records",
+        },
+    )
+    unverified = []
+    findings, errors = verify_model_findings(
+        [item],
+        "r1",
+        "offline",
+        "c1",
+        [_chunk("chunk-a", item["exact_quote"])],
+        None,
+        terraform_resources={
+            "resources": [
+                {
+                    "type": "aws_s3_bucket",
+                    "name": "records",
+                    "settings": {"object_lock_enabled": observed},
+                }
+            ]
+        },
+        unverified=unverified,
+    )
+    assert not findings and len(errors) == 1
+    assert unverified[0]["reason_code"] == "unsupported_remediation"
+    assert {"name": "citation", "status": "passed"} in unverified[0]["checks"]
+
+
+def test_unsupported_claim_cannot_use_evidence_from_a_different_resource():
+    item = _valid_finding_item(
+        category="recovery",
+        finding="Object Lock is disabled for aws_s3_bucket.primary.",
+        evidence="The claim is about aws_s3_bucket.primary.",
+        recommendation="Recreate the S3 bucket to enable Object Lock.",
+        declared_detection={
+            "id": "s3_object_lock_disabled",
+            "resource": "aws_s3_bucket.other",
+        },
+    )
+    unverified = []
+    findings, errors = verify_model_findings(
+        [item],
+        "r1",
+        "offline",
+        "c1",
+        [_chunk("chunk-a", item["exact_quote"])],
+        None,
+        terraform_resources={
+            "resources": [
+                {
+                    "type": "aws_s3_bucket",
+                    "name": "other",
+                    "settings": {"object_lock_enabled": False},
+                },
+            ]
+        },
+        unverified=unverified,
+    )
+    assert not findings and errors
+    assert unverified[0]["reason_code"] == "unsupported_remediation"
+
+
+@pytest.mark.parametrize(
+    "proof,category,resource_type,setting,value,claim,advice",
+    [
+        (
+            "ebs_encryption_disabled",
+            "encryption",
+            "aws_ebs_volume",
+            "encrypted",
+            False,
+            "The EBS volume aws_ebs_volume.sample is unencrypted.",
+            "Shrink the EBS volume.",
+        ),
+        (
+            "lambda_url_without_iam",
+            "exposure",
+            "aws_lambda_function_url",
+            "authorization_type",
+            "NONE",
+            "The function URL aws_lambda_function_url.sample uses NONE.",
+            "Put the function in a VPC.",
+        ),
+    ],
+)
+def test_other_independent_configuration_facts_survive_bad_fixes(
+    proof, category, resource_type, setting, value, claim, advice
+):
+    address = f"{resource_type}.sample"
+    item = _valid_finding_item(
+        category=category,
+        finding=claim,
+        recommendation=advice,
+        declared_detection={"id": proof, "resource": address},
+    )
+    findings, errors = verify_model_findings(
+        [item],
+        "r1",
+        "offline",
+        "c1",
+        [_chunk("chunk-a", item["exact_quote"])],
+        None,
+        terraform_resources={
+            "resources": [
+                {"type": resource_type, "name": "sample", "settings": {setting: value}},
+            ]
+        },
+    )
+    assert not errors
+    assert len(findings) == 1 and findings[0].remediation_withheld
+    assert advice not in str(findings[0].model_dump(mode="json"))
+
+
+def test_bad_quote_stays_unverified_even_with_configuration_proof():
+    item = _valid_finding_item(
+        category="recovery",
+        finding="Object Lock is disabled for aws_s3_bucket.records.",
+        recommendation="Recreate the S3 bucket to enable Object Lock.",
+        declared_detection={
+            "id": "s3_object_lock_disabled",
+            "resource": "aws_s3_bucket.records",
+        },
+    )
+    unverified = []
+    findings, errors = verify_model_findings(
+        [item],
+        "r1",
+        "offline",
+        "c1",
+        [_chunk("chunk-a", "Different passage.")],
+        None,
+        terraform_resources={
+            "resources": [
+                {
+                    "type": "aws_s3_bucket",
+                    "name": "records",
+                    "settings": {"object_lock_enabled": False},
+                },
+            ]
+        },
+        unverified=unverified,
+    )
+    assert not findings and errors
+    assert unverified[0]["reason_code"] == "quote_not_in_chunk"

@@ -14,6 +14,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from backend.shared.stakeholder.catalog import HARMS
 from backend.shared.stakeholder.pricing import PRICE_ITEM_KEYS
 
+FIX_WITHHELD_NOTE = (
+    "No fix is recommended here. Confirm a safe change before modifying this resource."
+)
+
 
 class FindingType(str, Enum):
     FACT = "fact"
@@ -143,11 +147,20 @@ class Finding(BaseModel):
     # engine; the stakeholder view's catalog is keyed by it.
     concern: str | None = None
     plain: PlainLanguage | None = None
+    remediation_withheld: bool = Field(default=False, exclude_if=lambda value: not value)
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     @model_validator(mode="after")
     def _check_citation_matches_type(self) -> Finding:
+        if self.remediation_withheld and (
+            self.type != FindingType.DETERMINISTIC_RULE_RESULT
+            or self.citation is not None
+            or self.recommendation != FIX_WITHHELD_NOTE
+            or self.alternatives_considered
+            or self.plain is not None
+        ):
+            raise ValueError("a withheld fix cannot carry actionable advice")
         if self.type == FindingType.NOT_OBSERVABLE and self.citation is not None:
             raise ValueError("a not-observable finding cannot carry a citation")
         if (

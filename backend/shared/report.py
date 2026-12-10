@@ -55,6 +55,8 @@ def report_findings(findings: list[Finding]) -> list[dict[str, Any]]:
         meta = brief_meta(f)
         if meta is not None:
             entry["brief"] = meta
+        if f.remediation_withheld:
+            entry["independent_check"] = "fix-needs-confirmation"
         entries.append(entry)
     return entries
 

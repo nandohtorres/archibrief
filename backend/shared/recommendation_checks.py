@@ -309,3 +309,105 @@ def repair_ebs_capacity_advice(item: dict, errors: list[str]) -> dict | None:
     if isinstance(item.get("plain"), dict):
         repaired["plain"] = {**item["plain"], "action": EBS_CAPACITY_GUIDANCE}
     return repaired
+
+
+# An explicit submitted setting can establish a narrower fact than the model's
+# prose. Both the report text and the evidence are generated from that setting.
+_RETAINABLE_CONFIGURATIONS = {
+    "s3_object_lock_disabled": {
+        "resource_type": "aws_s3_bucket",
+        "setting": "object_lock_enabled",
+        "expected": False,
+        "category": "recovery",
+        "subject": _LOCK,
+        "title": "Object Lock is disabled in the S3 bucket declaration",
+        "impact": "This bucket declaration does not enable Object Lock. Check whether the workload requires immutable retention.",
+        "errors": {
+            "object_lock_bucket_replacement",
+            "object_lock_unscoped_compliance",
+            "object_lock_existing_bucket_claim",
+        },
+    },
+    "ebs_encryption_disabled": {
+        "resource_type": "aws_ebs_volume",
+        "setting": "encrypted",
+        "expected": False,
+        "category": "encryption",
+        "subject": _EBS,
+        "title": "Encryption is disabled in the EBS volume declaration",
+        "impact": "This volume declaration explicitly disables storage encryption.",
+        "errors": {"ebs_in_place_shrink"},
+    },
+    "lambda_url_without_iam": {
+        "resource_type": "aws_lambda_function_url",
+        "setting": "authorization_type",
+        "expected": "NONE",
+        "category": "exposure",
+        "subject": _FUNCTION_URL,
+        "title": "Function URL authentication is set to NONE",
+        "impact": "This URL does not require IAM authentication. Its resource policy determines who can invoke it.",
+        "errors": {"vpc_does_not_protect_function_url"},
+    },
+}
+RETAINABLE_CONFIGURATIONS = tuple(_RETAINABLE_CONFIGURATIONS)
+_RESOURCE_ADDRESS = re.compile(r"aws_[a-z0-9_]+\.[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*")
+
+
+def configuration_detection(
+    item: dict, summary: dict | None, errors: list[str]
+) -> dict[str, str] | None:
+    """Recover only a named and independently provable Terraform detection."""
+    proof = item.get("declared_detection")
+    if (
+        not isinstance(proof, dict)
+        or set(proof) != {"id", "resource"}
+        or not isinstance(proof["id"], str)
+        or not isinstance(proof["resource"], str)
+        or item.get("type") not in {"fact", "inference"}
+    ):
+        return None
+    policy = _RETAINABLE_CONFIGURATIONS.get(proof["id"])
+    address = proof["resource"]
+    if (
+        policy is None
+        or item.get("category") != policy["category"]
+        or not errors
+        or not set(errors) <= policy["errors"]
+        or len(address) > 180
+        or _RESOURCE_ADDRESS.fullmatch(address) is None
+    ):
+        return None
+    claim = " ".join(str(item.get(field) or "") for field in ("finding", "evidence"))
+    if not re.search(r"(?<![\w./-])" + re.escape(address) + r"(?![\w/-]|\.\w)", claim):
+        return None
+    if not policy["subject"].search(claim):
+        return None
+    if unsupported_operation_reasons({**item, "recommendation": "", "plain": None}):
+        return None
+    resource_type, name = address.split(".", 1)
+    if resource_type != policy["resource_type"]:
+        return None
+    matching = [
+        entry
+        for entry in ((summary or {}).get("resources") or [])
+        if isinstance(entry, dict)
+        and entry.get("type") == resource_type
+        and entry.get("name") == name
+    ]
+    if len(matching) != 1:
+        return None
+    setting = policy["setting"]
+    settings = matching[0].get("settings")
+    if not isinstance(settings, dict):
+        return None
+    value = settings.get(setting)
+    target = policy["expected"]
+    if type(value) is not type(target) or value != target:
+        return None
+    display_value = "false" if value is False else str(value)
+    return {
+        "category": policy["category"],
+        "finding": f"{policy['title']} ({address}).",
+        "evidence": f"Submitted Terraform declares {setting} = {display_value} on {address}.",
+        "risk_impact": policy["impact"],
+    }
