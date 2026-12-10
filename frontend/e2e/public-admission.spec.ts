@@ -3,6 +3,7 @@ import { PUBLIC_URL } from "../playwright.config";
 import { fixtureReport } from "../lib/fixtures";
 import { fillSubmission, SAMPLE_ARCHIVE } from "./support/submission";
 import { mockTurnstile } from "./support/turnstile";
+import { MAX_ARCHIVE_BYTES } from "../lib/submission-limits";
 
 const REVIEW_ID = "12345678-1234-4234-8234-123456789abc";
 
@@ -229,6 +230,80 @@ test("dispatch retry reuses the bound file without a second reservation", async 
   expect(reservations).toBe(1);
   expect(uploads).toBe(1);
   expect(dispatches).toBe(2);
+});
+
+test("retry after a refused or expired submit obtains a fresh upload", async ({ page }) => {
+  await mockTurnstile(page);
+  await reservation(page, PUBLIC_URL);
+  const refusals = [
+    { status: 403, error: "reviews_paused", message: "Reviews are temporarily paused." },
+    { status: 429, error: "paid_limit_reached", message: "The review allowance is used up." },
+    { status: 410, error: "upload_expired", message: "This upload reservation expired." },
+  ];
+  const reservationIds: string[] = [];
+  let uploads = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/mock-api/uploads")) {
+      reservationIds.push(request.postDataJSON().client_request_id);
+    }
+    if (request.url().endsWith("/mock-api/bound-upload")) uploads++;
+  });
+  await page.route("**/mock-api/reviews", async (route) => {
+    const refusal = refusals[uploads - 1];
+    await route.fulfill(
+      refusal ? { status: refusal.status, json: { error: refusal.error } } : { status: 202 },
+    );
+  });
+
+  await fill(page);
+  const start = page.getByRole("button", { name: "Start review" });
+  for (const [index, refusal] of refusals.entries()) {
+    await start.click();
+    await expect(page.getByRole("alert").filter({ hasText: refusal.message })).toBeVisible();
+    expect(uploads).toBe(index + 1);
+  }
+  await start.click();
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  expect(uploads).toBe(4);
+  expect(new Set(reservationIds).size).toBe(4);
+});
+
+test("the form shows limits and stops an oversized archive before reserving an upload", async ({
+  page,
+}) => {
+  await mockTurnstile(page);
+  let reservations = 0;
+  await page.route("**/mock-api/uploads", (route) => {
+    reservations++;
+    return route.fulfill({ status: 500 });
+  });
+  await fill(page);
+  await expect(page.locator("#terraform-archive-help")).toContainText(
+    "Up to 20 MB · Up to 50 resources",
+  );
+  const brief = page.getByLabel("Workload brief");
+  await expect(brief).toHaveAttribute("maxlength", "4000");
+  await brief.fill("a".repeat(3999));
+  await expect(
+    page.getByRole("status").filter({ hasText: "3,999 / 4,000 characters" }),
+  ).toBeVisible();
+
+  const input = page.locator("#terraform-archive");
+  await input.evaluate((element: HTMLInputElement, size) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(size)], "oversized.tar"));
+    element.files = transfer.files;
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  }, MAX_ARCHIVE_BYTES + 1);
+  await expect(page.locator("#terraform-archive-error")).toContainText(
+    "Choose a non-empty Terraform archive up to 20 MB.",
+  );
+  await page.getByRole("button", { name: "Start review" }).click();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(reservations).toBe(0);
+
+  await input.setInputFiles(SAMPLE_ARCHIVE);
+  await expect(input).toHaveAttribute("aria-invalid", "false");
 });
 
 for (const reader of ["Engineer", "Stakeholder"] as const) {

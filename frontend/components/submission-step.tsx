@@ -3,6 +3,13 @@ import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { publicSubmissionEnabled, turnstileSiteKey } from "@/lib/public-access";
 
 import { createTar } from "@/lib/tar";
+import {
+  ARCHIVE_SIZE_MESSAGE,
+  MAX_ARCHIVE_BYTES,
+  MAX_ARCHIVE_MB,
+  MAX_REVIEW_DECLARATIONS,
+  MAX_WORKLOAD_BRIEF_LENGTH,
+} from "@/lib/submission-limits";
 import { defaultReportName } from "@/lib/workflow";
 
 // The "try it" section of the landing page: where the story turns into
@@ -144,7 +151,19 @@ export function SubmissionStep({
   function setRegulatory(next: RegulatoryAnswer) {
     setValues((current) => ({ ...current, regulatory: next }));
   }
-  const archiveError = attempted && apiConfigured && source === "upload" && !values.archiveFile;
+  const invalidArchiveSize =
+    apiConfigured &&
+    Boolean(
+      values.archiveFile &&
+      (values.archiveFile.size < 1 || values.archiveFile.size > MAX_ARCHIVE_BYTES),
+    );
+  const archiveError =
+    dropError ??
+    (invalidArchiveSize
+      ? ARCHIVE_SIZE_MESSAGE
+      : attempted && apiConfigured && !values.archiveFile
+        ? "Choose a Terraform archive to review."
+        : null);
   const pasteError =
     attempted &&
     apiConfigured &&
@@ -187,7 +206,7 @@ export function SubmissionStep({
       await onSubmit({ ...named(pastedArchive(pasted)), turnstileToken: challengeToken });
       return;
     }
-    if (!values.archiveFile) return;
+    if (!values.archiveFile || archiveError) return;
     await onSubmit({ ...named(values.archiveFile), turnstileToken: challengeToken });
   }
 
@@ -275,7 +294,7 @@ export function SubmissionStep({
                   name="archiveFile"
                   type="file"
                   accept=".tar,.tar.gz,.tgz"
-                  aria-invalid={archiveError}
+                  aria-invalid={Boolean(archiveError)}
                   aria-describedby={
                     archiveError ? "terraform-archive-error" : "terraform-archive-help"
                   }
@@ -293,13 +312,13 @@ export function SubmissionStep({
                 )}
                 <span id="terraform-archive-help" className="dropzone-hint">
                   {apiConfigured
-                    ? "Up to 20 MB · uploaded straight to storage"
+                    ? `Up to ${MAX_ARCHIVE_MB} MB · Up to ${MAX_REVIEW_DECLARATIONS} resources · uploaded straight to storage`
                     : "Only needed against a deployed API. The fixture flow doesn't need a real archive."}
                 </span>
               </label>
-              {(archiveError || dropError) && (
+              {archiveError && (
                 <div id="terraform-archive-error" className="field-error" role="alert">
-                  {dropError ?? "Choose a Terraform archive to review."}
+                  {archiveError}
                 </div>
               )}
             </>
@@ -319,7 +338,8 @@ export function SubmissionStep({
                 placeholder={'resource "aws_s3_bucket" "logs" {\n  bucket = "my-logs"\n}'}
               />
               <div id="terraform-paste-help" className="field-help">
-                Paste one or more .tf files&apos; contents; it&apos;s reviewed as main.tf.
+                Paste one or more .tf files&apos; contents for review as main.tf. Up to{" "}
+                {MAX_REVIEW_DECLARATIONS} resources.
               </div>
               {pasteError && (
                 <div id="terraform-paste-error" className="field-error" role="alert">
@@ -338,9 +358,12 @@ export function SubmissionStep({
             id="workload-brief"
             name="workloadBrief"
             rows={5}
+            maxLength={MAX_WORKLOAD_BRIEF_LENGTH}
             value={values.workloadBrief}
             aria-invalid={briefError}
-            aria-describedby={briefError ? "workload-brief-error" : "workload-brief-help"}
+            aria-describedby={
+              briefError ? "workload-brief-error workload-brief-help" : "workload-brief-help"
+            }
             onChange={(event) => setValues({ ...values, workloadBrief: event.target.value })}
             placeholder="What does it do, who uses it, how much traffic, uptime target, data sensitivity, compliance…"
           />
@@ -348,6 +371,12 @@ export function SubmissionStep({
             Used to find the right AWS guidance and decide what matters most. A few sentences is
             enough.
           </div>
+          {values.workloadBrief.length >= MAX_WORKLOAD_BRIEF_LENGTH * 0.9 && (
+            <div className="field-help" role="status">
+              {values.workloadBrief.length.toLocaleString("en-US")} /{" "}
+              {MAX_WORKLOAD_BRIEF_LENGTH.toLocaleString("en-US")} characters
+            </div>
+          )}
           {briefError && (
             <div id="workload-brief-error" className="field-error" role="alert">
               Add at least 40 characters of workload context.

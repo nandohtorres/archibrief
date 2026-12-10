@@ -15,6 +15,11 @@ import {
 } from "./contracts";
 import { reviewAccessHeaders, storeReviewAccess } from "./review-access";
 import { qualityMessage } from "./analysis-quality";
+import {
+  ARCHIVE_SIZE_MESSAGE,
+  MAX_ARCHIVE_BYTES,
+  MAX_WORKLOAD_BRIEF_LENGTH,
+} from "./submission-limits";
 
 export class ApiRequestError extends Error {
   constructor(
@@ -24,6 +29,13 @@ export class ApiRequestError extends Error {
     super(message);
     this.name = "ApiRequestError";
   }
+}
+
+export function requiresFreshUpload(error: unknown): error is ApiRequestError {
+  return (
+    error instanceof ApiRequestError &&
+    (error.status === 403 || error.status === 429 || error.status === 410)
+  );
 }
 
 export function getApiBaseUrl(): string | null {
@@ -52,7 +64,10 @@ async function readJson(response: Response): Promise<unknown> {
       public_access_closed: "Public submissions are not open yet.",
       admission_unavailable: "Reviews are temporarily unavailable. Please try again later.",
       upload_mismatch: "The uploaded file doesn't match this reservation. Start a new review.",
-      upload_expired: "This upload reservation expired. Start a new review.",
+      upload_expired:
+        "This upload reservation expired. Start the review again to upload a fresh copy.",
+      invalid_submission: `Check the workload brief and regulatory answer, then try again. The brief can be up to ${MAX_WORKLOAD_BRIEF_LENGTH.toLocaleString("en-US")} characters.`,
+      [`archive_size must be between 1 and ${MAX_ARCHIVE_BYTES} bytes`]: ARCHIVE_SIZE_MESSAGE,
       dispatch_unavailable: "The review could not start. Please retry the same submission.",
       deeper_dispatch_unavailable:
         "We couldn't confirm the deeper job started. Retry Go deeper to recover the same request.",
@@ -69,13 +84,15 @@ async function readJson(response: Response): Promise<unknown> {
     let message =
       response.status === 429
         ? "Too many requests right now. Wait a minute and try again."
-        : text || `ArchiBrief API returned ${response.status}.`;
+        : "ArchiBrief couldn't complete this request. Please try again.";
     try {
       const body = JSON.parse(text) as { error?: string; analysis_quality?: AnalysisQuality };
-      if (body.error && messages[body.error]) message = messages[body.error];
+      if (typeof body?.error === "string" && Object.hasOwn(messages, body.error)) {
+        message = messages[body.error];
+      }
       if (body.analysis_quality?.version === 1) message = qualityMessage(body.analysis_quality);
     } catch {
-      /* Older endpoints can return plain text. */
+      /* Ignore unstructured response text. */
     }
     throw new ApiRequestError(message, response.status);
   }

@@ -15,6 +15,7 @@ import {
   fetchReview,
   getApiBaseUrl,
   requestUpload,
+  requiresFreshUpload,
   submitReview,
   uploadArchiveToS3,
 } from "@/lib/api";
@@ -282,7 +283,14 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
           baseline_answers: regulatory ? { regulatory_data_residency: regulatory } : {},
         };
       }
-      const response = await submitReview(pending.request);
+      const response = await submitReview(pending.request).catch((error: unknown) => {
+        // A definitive refusal requires a new reservation and request ID.
+        // An ambiguous dispatch failure still retries the original binding.
+        if (requiresFreshUpload(error) && pendingSubmission.current === pending) {
+          pendingSubmission.current = null;
+        }
+        throw error;
+      });
       saveActiveReview(response.reviewId, getApiBaseUrl()!);
       rememberReview(response.reviewId, values.terraformRepoRef);
       setReviewLocation(response.reviewId);
@@ -291,8 +299,8 @@ export function ArchiBriefApp({ featuredExample }: { featuredExample: LandingExa
       setProgressMode("live");
       setScreen("progress");
     } catch (error) {
-      if (error instanceof ApiRequestError && (error.status === 403 || error.status === 429)) {
-        // Verification and daily limits: back to the form, which says what to do next.
+      if (requiresFreshUpload(error)) {
+        // Preserve the form values so the visitor can submit again.
         setSubmitNotice(error.message);
         setScreen("submission");
         return;
