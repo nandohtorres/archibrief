@@ -535,3 +535,35 @@ def test_blocked_summary_publishes_labelled_rules_only_report(prepared, monkeypa
     assert quality["outcome"] == "rules-only"
     assert "input_screen_blocked" in quality["reason_codes"]
     assert agent_calls == []
+
+
+def test_runtime_admission_denial_is_logged_and_keeps_its_code(prepared, capsys):
+    # PR #95's funding check denied paid work silently and the worker
+    # reported a scope failure. The runtime's own code must reach the review.
+    review_id, _s3, _calls, replies, agent_calls = prepared
+    replies.clear()
+    replies.append(
+        {"status": "admission_denied", "code": "analysis_budget_unavailable"}
+    )
+    assert worker.handler({"review_id": review_id, "phase": "initial"}, None) == {
+        "status": "failed"
+    }
+    assert len(agent_calls) == 1
+    review = (
+        boto3.resource("dynamodb")
+        .Table("reviews")
+        .get_item(Key={"reviewId": review_id})["Item"]
+    )
+    assert review["failureCode"] == "analysis_budget_unavailable"
+    logged = [
+        json.loads(line)
+        for line in capsys.readouterr().out.splitlines()
+        if "runtime_admission_denied" in line
+    ]
+    assert logged == [
+        {
+            "event": "runtime_admission_denied",
+            "review_id": review_id,
+            "code": "analysis_budget_unavailable",
+        }
+    ]

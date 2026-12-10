@@ -86,7 +86,7 @@ def _key(review_id: str, operation: str) -> dict:
 
 def _ceiling(operation: str) -> int:
     if operation == "initial":
-        return min(400000, positive_setting("INITIAL_RESERVE_MICRO_USD", 400000))
+        return min(450000, positive_setting("INITIAL_RESERVE_MICRO_USD", 450000))
     return min(200000, positive_setting("DEEPER_RESERVE_MICRO_USD", 200000))
 
 

@@ -119,7 +119,7 @@ def test_dispatch_contains_no_submission_content_and_retry_is_idempotent(env):
         next(row for row in counters if row["counterKey"].startswith("paid#global"))[
             "spent"
         ]
-        == 400000
+        == 450000
     )
 
 

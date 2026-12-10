@@ -108,7 +108,7 @@ class GenerationBudget:
     reserved_output_tokens: int = field(default=0, init=False)
 
     def __post_init__(self) -> None:
-        ceiling = 200000 if self.operation.startswith("deeper:") else 400000
+        ceiling = 200000 if self.operation.startswith("deeper:") else 450000
         if type(self.reservation) is not int or not 0 < self.reservation <= ceiling:
             raise RequestBudgetExceeded("analysis_cost_limit_exceeded")
 
