@@ -227,6 +227,11 @@ export function SubmissionStep({
       {demos}
 
       <form className="submission-form" onSubmit={handleSubmit} noValidate>
+        {notice && (
+          <p id="submission-notice" className="submit-notice" role="alert" tabIndex={-1}>
+            {notice}
+          </p>
+        )}
         <div className="boundary-callout">
           <WarningIcon />
           <span>
@@ -499,11 +504,6 @@ export function SubmissionStep({
             {submitting ? "Submitting…" : apiConfigured ? "Start review" : "Continue with fixture"}
           </button>
         </div>
-        {notice && (
-          <p className="submit-notice" role="alert">
-            {notice}
-          </p>
-        )}
       </form>
       {previousReviews}
     </section>
