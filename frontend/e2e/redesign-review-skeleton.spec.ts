@@ -48,9 +48,13 @@ test("phone bar keeps one row of 44px controls without horizontal overflow", asy
     dock.getByRole("button", { name: "Back to top" }),
   ];
   // Download moved to the report's title card (2026-12-10).
-  await expect(dock.getByRole("button", { name: "Download", exact: true })).toHaveCount(0);
+  await expect(dock.getByRole("button", { name: "Download HTML report", exact: true })).toHaveCount(
+    0,
+  );
   await expect(
-    page.locator(".report-header").getByRole("button", { name: "Download", exact: true }),
+    page
+      .locator(".report-header")
+      .getByRole("button", { name: "Download HTML report", exact: true }),
   ).toBeVisible();
   // Step 8: no reader switch, "Ask questions" or "Top" text in the bar.
   await expect(dock.getByRole("tablist")).toHaveCount(0);

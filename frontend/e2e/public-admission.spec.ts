@@ -94,7 +94,9 @@ test("upload uses the server ID, exact S3 version and separate capabilities", as
   await reservation(page, PUBLIC_URL);
   await fill(page);
   await page.getByRole("button", { name: "Start review" }).click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
 });
 
 test("recent reviews and review URLs reopen the same review without a new upload or dispatch", async ({
@@ -110,11 +112,15 @@ test("recent reviews and review URLs reopen the same review without a new upload
   });
   await fill(page);
   await page.getByRole("button", { name: "Start review" }).click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/[?&]review=/);
   // A reload on the review's URL keeps the review.
   await page.reload();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
   // Home lists it; a reload at home stays home.
   await page.getByRole("button", { name: "New review", exact: true }).click();
   await expect(page).not.toHaveURL(/review=/);
@@ -125,7 +131,9 @@ test("recent reviews and review URLs reopen the same review without a new upload
     .getByRole("button", { name: /^Open / })
     .first()
     .click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
   // Browser back returns home.
   await page.goBack();
   await expect(page.getByRole("button", { name: "Start review" })).toBeVisible();
@@ -150,7 +158,9 @@ test("a transient status failure retries the same accepted review", async ({ pag
   });
   await fill(page);
   await page.getByRole("button", { name: "Start review" }).click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
   expect(reads).toBe(2);
 });
 
@@ -159,7 +169,9 @@ test("verification completes before bound upload admission", async ({ page }) =>
   await reservation(page, PUBLIC_URL);
   await fill(page);
   await page.getByRole("button", { name: "Start review" }).click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
 });
 
 test("challenge failure keeps anonymous submission disabled", async ({ page }) => {
@@ -229,7 +241,9 @@ test("dispatch retry reuses the bound file without a second reservation", async 
   await expect(page.getByRole("button", { name: "Edit submission" })).toBeVisible();
   await page.getByRole("button", { name: "Edit submission" }).click();
   await page.getByRole("button", { name: "Start review" }).click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
   expect(reservations).toBe(1);
   expect(uploads).toBe(1);
   expect(dispatches).toBe(2);
@@ -266,7 +280,9 @@ test("retry after a refused or expired submit obtains a fresh upload", async ({ 
     expect(uploads).toBe(index + 1);
   }
   await start.click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
   expect(uploads).toBe(4);
   expect(new Set(reservationIds).size).toBe(4);
 });
@@ -319,7 +335,9 @@ for (const reader of ["Engineer", "Stakeholder"] as const) {
     await reservation(page, PUBLIC_URL);
     await fill(page);
     await page.getByRole("button", { name: "Start review" }).click();
-    await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Download HTML report", exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: "Go deeper", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: reader }).click();
     const finding =
@@ -352,7 +370,9 @@ for (const reader of ["Engineer", "Stakeholder"] as const) {
     await visitor.getByRole("link", { name: "See a demo review" }).first().click();
     await expect(visitor.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
     await visitor.goto(link);
-    await expect(visitor.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+    await expect(
+      visitor.getByRole("button", { name: "Download HTML report", exact: true }),
+    ).toBeVisible();
     await expect(visitor.getByRole("tab", { name: reader })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -365,7 +385,9 @@ for (const reader of ["Engineer", "Stakeholder"] as const) {
     expect(new URL(visitor.url()).hash).toBe("");
     // The read key outlives the stripped fragment: a reload still opens it.
     await visitor.reload();
-    await expect(visitor.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+    await expect(
+      visitor.getByRole("button", { name: "Download HTML report", exact: true }),
+    ).toBeVisible();
     await expect(visitor.locator(openFinding)).toHaveText(findingTitle);
     await visitor.goBack();
     await expect(visitor.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
@@ -478,7 +500,9 @@ test("three concurrent tabs keep their own reviews when one has to retry the upl
 
   await Promise.all(
     tabs.map(async (page, index) => {
-      await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Download HTML report", exact: true }),
+      ).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`[?&]review=${ids[index]}$`));
     }),
   );
@@ -511,7 +535,9 @@ test("a busy review admission preserves the uploaded archive and request", async
     page.getByRole("alert").filter({ hasText: "Reviews are busy right now." }),
   ).toBeFocused();
   await start.click();
-  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download HTML report", exact: true }),
+  ).toBeVisible();
   expect(uploads).toBe(1);
   expect(bodies).toHaveLength(2);
   expect(bodies[0]).toEqual(bodies[1]);
