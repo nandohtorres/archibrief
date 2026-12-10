@@ -25,6 +25,7 @@ export class ApiRequestError extends Error {
   constructor(
     message: string,
     readonly status: number | null,
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ApiRequestError";
@@ -35,6 +36,16 @@ export function requiresFreshUpload(error: unknown): error is ApiRequestError {
   return (
     error instanceof ApiRequestError &&
     (error.status === 403 || error.status === 429 || error.status === 410)
+  );
+}
+
+export function returnsToSubmission(error: unknown): error is ApiRequestError {
+  return (
+    error instanceof ApiRequestError &&
+    (error.code === "admission_busy" ||
+      error.code === "operation_in_progress" ||
+      error.code === "admission_unavailable" ||
+      requiresFreshUpload(error))
   );
 }
 
@@ -62,6 +73,8 @@ async function readJson(response: Response): Promise<unknown> {
       challenge_rejected: "Verification expired or was rejected. Complete it and try again.",
       challenge_unavailable: "Verification is unavailable. Please try again shortly.",
       public_access_closed: "Public submissions are not open yet.",
+      admission_busy: "Reviews are busy right now. Wait a moment, then retry this submission.",
+      operation_in_progress: "This submission is still being accepted. Wait a moment, then retry.",
       admission_unavailable: "Reviews are temporarily unavailable. Please try again later.",
       upload_mismatch: "The uploaded file doesn't match this reservation. Start a new review.",
       upload_expired:
@@ -80,21 +93,23 @@ async function readJson(response: Response): Promise<unknown> {
       reviews_paused: "Reviews are temporarily paused. Please try again later.",
       operation_conflict: "This reservation belongs to a different submission. Start a new review.",
     };
-    // 429 comes from API Gateway throttling or the WAF rate rule, not a handler.
+    // Unstructured 429s can come from API Gateway or WAF.
     let message =
       response.status === 429
         ? "Too many requests right now. Wait a minute and try again."
         : "ArchiBrief couldn't complete this request. Please try again.";
+    let code: string | undefined;
     try {
       const body = JSON.parse(text) as { error?: string; analysis_quality?: AnalysisQuality };
-      if (typeof body?.error === "string" && Object.hasOwn(messages, body.error)) {
-        message = messages[body.error];
+      if (typeof body?.error === "string") {
+        code = body.error;
+        if (Object.hasOwn(messages, code)) message = messages[code];
       }
       if (body.analysis_quality?.version === 1) message = qualityMessage(body.analysis_quality);
     } catch {
       /* Ignore unstructured response text. */
     }
-    throw new ApiRequestError(message, response.status);
+    throw new ApiRequestError(message, response.status, code);
   }
   try {
     return JSON.parse(text) as unknown;

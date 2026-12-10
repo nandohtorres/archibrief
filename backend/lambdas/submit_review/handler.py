@@ -14,6 +14,7 @@ from botocore.exceptions import ClientError
 
 from backend.shared.admission import (
     AdmissionDenied,
+    admission_response_status,
     positive_setting,
     request_digest,
     reserve_operation,
@@ -136,7 +137,7 @@ def handler(event: dict, _context: object) -> dict:
             positive_setting("INITIAL_RESERVE_MICRO_USD", 450000),
         )
     except AdmissionDenied as exc:
-        return response(409 if "operation" in exc.code else 429, {"error": exc.code})
+        return response(admission_response_status(exc.code), {"error": exc.code})
     key = f"jobs/{review_id}/submission.json"
     try:
         # Retries cannot replace the body of an already-dispatched submission.

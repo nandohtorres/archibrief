@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -26,6 +27,35 @@ class AdmissionDenied(Exception):
     def __init__(self, code: str = "paid_limit_reached"):
         self.code = code
         super().__init__(code)
+
+
+def admission_response_status(code: str) -> int:
+    if code in {"admission_busy", "admission_unavailable", "challenge_unavailable"}:
+        return 503
+    if code.startswith("operation_"):
+        return 409
+    if code == "upload_expired":
+        return 410
+    if code in {"public_access_closed", "challenge_required", "challenge_rejected"}:
+        return 403
+    return 429
+
+
+def write_reservation(actions: list[dict]) -> None:
+    """Retry a known rollback caused only by concurrent counter writes."""
+    transactions = DynamoDBTransactionClient()
+    for delay in (0, 0.04, 0.12):
+        if delay:
+            time.sleep(random.uniform(delay / 2, delay))
+        try:
+            transactions.transact_write(actions)
+            return
+        except TransactionCanceled as exc:
+            if set(exc.reasons) - {"None"} != {"TransactionConflict"}:
+                raise
+        except (BotoCoreError, ClientError):
+            raise AdmissionDenied("admission_unavailable") from None
+    raise AdmissionDenied("admission_busy")
 
 
 def positive_setting(name: str, default: int) -> int:
@@ -221,13 +251,13 @@ def reserve_operation(review: dict, operation: str, payload: Any, cost: int) -> 
         *budget,
     ]
     try:
-        DynamoDBTransactionClient().transact_write(actions)
+        write_reservation(actions)
     except TransactionCanceled as exc:
-        # A duplicate can be retried by its caller. Never authorize from a
-        # cancellation whose cause is unknown or a racing preliminary read.
         if exc.reasons and exc.reasons[0] == "ConditionalCheckFailed":
             raise AdmissionDenied("operation_in_progress") from None
-        raise AdmissionDenied() from None
+        if "ConditionalCheckFailed" in exc.reasons[1:]:
+            raise AdmissionDenied("paid_limit_reached") from None
+        raise AdmissionDenied("admission_unavailable") from None
     return True
 
 

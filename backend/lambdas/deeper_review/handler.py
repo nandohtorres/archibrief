@@ -11,7 +11,12 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from backend.lambdas.deeper_review.worker import existing_result
-from backend.shared.admission import AdmissionDenied, positive_setting, reserve_operation
+from backend.shared.admission import (
+    AdmissionDenied,
+    admission_response_status,
+    positive_setting,
+    reserve_operation,
+)
 from backend.shared.clients import DynamoDBClient, S3Client
 from backend.shared.deeper_jobs import JOB_LIFETIME_SECONDS, job_id_for, job_key, public_job
 from backend.shared.http import JSON_HEADERS, api_handler
@@ -92,7 +97,7 @@ def handler(event: dict, _context: object) -> dict:
                 positive_setting("DEEPER_RESERVE_MICRO_USD", 200000),
             )
         except AdmissionDenied as exc:
-            return _response(409 if "operation" in exc.code else 429, {"error": exc.code})
+            return _response(admission_response_status(exc.code), {"error": exc.code})
         now = int(time.time())
         job = {
             **key,
