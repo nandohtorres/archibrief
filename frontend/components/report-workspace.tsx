@@ -264,6 +264,14 @@ export function ReportWorkspace({
     [view],
   );
   const summary = reportSummary(findings, report.cost_estimate_tier);
+  // From a stakeholder finding's small map to the full map, with its
+  // resource selected there.
+  const openFullMap = useCallback((nodeId: string) => {
+    setStakeholderNodeId(nodeId);
+    requestAnimationFrame(() =>
+      document.getElementById("architecture-impact")?.scrollIntoView({ block: "start" }),
+    );
+  }, []);
 
   function moveFocus(destination: HTMLElement | null, origin?: HTMLButtonElement) {
     if (!destination) return;
@@ -920,6 +928,7 @@ export function ReportWorkspace({
                   model={brief}
                   selectedFindingId={openBriefId}
                   onSelectFinding={setSelectedBriefId}
+                  onOpenFullMap={openFullMap}
                   hideHeading
                 />
               </div>

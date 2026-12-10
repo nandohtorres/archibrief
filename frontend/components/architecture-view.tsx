@@ -760,12 +760,14 @@ export function FindingArchitecture({
   heading = "Location of this finding",
   headingLevel: Heading = "h4",
   draw = true,
+  onOpenFullMap,
 }: {
   layout: ArchitectureLayout | null;
   placement: FindingPlacement;
   heading?: string;
   headingLevel?: "h4" | "h5";
   draw?: boolean;
+  onOpenFullMap?: (nodeId: string) => void;
 }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
@@ -822,6 +824,15 @@ export function FindingArchitecture({
                   marks={marks}
                 />
               </div>
+              {onOpenFullMap && (
+                <button
+                  className="text-button finding-full-map"
+                  type="button"
+                  onClick={() => onOpenFullMap(attached[0].id)}
+                >
+                  Open the full architecture map
+                </button>
+              )}
             </>
           )}
         </>

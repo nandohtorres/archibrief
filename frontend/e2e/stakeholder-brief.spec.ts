@@ -123,7 +123,9 @@ test("the stakeholder list starts at Findings and uses the Engineer list width",
   await page.getByRole("tab", { name: "Stakeholder" }).click();
   const brief = page.locator(".stakeholder-brief");
   await expect(page.locator("#finding-list-heading")).toHaveText("Findings");
-  const list = brief.locator(":scope > :nth-child(1)");
+  // A one-line count sits above the list (option A, 2026-12-10).
+  await expect(brief.locator(":scope > :nth-child(1)")).toHaveClass(/brief-counts/);
+  const list = brief.locator(":scope > .brief-split");
   await expect(list.locator(".brief-row").first()).toBeVisible();
   const stakeholder = (await list.boundingBox())!;
   expect(stakeholder.width).toBe(engineer.width);
