@@ -607,7 +607,6 @@ export function ReportWorkspace({
   return (
     <>
       {renderHeader({
-        download: <DownloadMenu inDock onReport={downloadReport} onJson={exportLedger} />,
         onTop: (event) => moveFocus(document.getElementById("report-heading"), event.currentTarget),
       })}
       <main
@@ -653,6 +652,7 @@ export function ReportWorkspace({
                 )}
               </div>
               <div className="report-header-actions">
+                <DownloadMenu onReport={downloadReport} onJson={exportLedger} />
                 {source === "live" && canChange && getApiBaseUrl() && (
                   <button
                     className="button secondary"

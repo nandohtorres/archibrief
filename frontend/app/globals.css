@@ -5863,3 +5863,54 @@ textarea::placeholder {
 .review-page #technical-panel .finding-list-main :is(.category-tag, .type-tag) {
   display: none;
 }
+
+/* Review title card: Download sits at its bottom right (2026-12-10). The top
+   bar keeps only New review, theme and back to top. */
+.report-summary > .report-header {
+  align-items: end;
+}
+
+.report-header-actions {
+  align-self: end;
+  justify-content: flex-end;
+}
+
+@media (max-width: 680px) {
+  .report-header-actions {
+    align-self: stretch;
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .report-header-actions .download-menu {
+    width: auto;
+  }
+
+  .report-header-actions .download-menu-list {
+    left: auto;
+    right: 0;
+    min-width: 15rem;
+  }
+
+  /* A smaller round New review button with its plus truly centred. The tap
+     area stays 44px; only the 36px circle inside it is painted. */
+  .site-header.review-dock .header-new-review {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 4px;
+    margin-right: 0;
+    border-color: transparent;
+    background-clip: content-box;
+  }
+
+  .site-header.review-dock .dock-new-review-icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+}
