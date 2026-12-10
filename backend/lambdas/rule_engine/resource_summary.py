@@ -127,6 +127,7 @@ SETTINGS: dict[str, tuple[str, ...]] = {
         # Listed so the model doesn't call it unconfirmed when it is set.
         "copy_tags_to_snapshot",
     ),
+    "aws_s3_bucket": ("object_lock_enabled",),
     "aws_s3_bucket_versioning": ("versioning_configuration.status",),
     "aws_s3_bucket_public_access_block": (
         "block_public_acls",
@@ -140,6 +141,7 @@ SETTINGS: dict[str, tuple[str, ...]] = {
         "server_side_encryption.enabled",
         "deletion_protection_enabled",
     ),
+    "aws_lambda_function_url": ("authorization_type",),
     "aws_lambda_function": (
         "runtime",
         "memory_size",
@@ -327,6 +329,7 @@ STRING_FORMATS: dict[str, re.Pattern[str] | frozenset[str]] = {
     ),
     "tracing_config.mode": frozenset({"Active", "PassThrough"}),
     "metadata_options.http_tokens": frozenset({"required", "optional"}),
+    "authorization_type": frozenset({"NONE", "AWS_IAM"}),
     "versioning_configuration.status": frozenset({"Enabled", "Suspended", "Disabled"}),
     "load_balancer_type": frozenset({"application", "network", "gateway"}),
     "type": frozenset({"standard", "gp2", "gp3", "io1", "io2", "sc1", "st1"}),

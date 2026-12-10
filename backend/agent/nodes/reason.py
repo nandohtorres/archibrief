@@ -33,6 +33,7 @@ from backend.shared.clients import BedrockReasoningClient, GuardrailsClient, Too
 from backend.shared.finding_verification import MAX_CANDIDATES
 from backend.shared.model_observations import MODEL_FORMAT_NOTE, compact_for_model
 from backend.shared.models.finding import (
+    FIX_WITHHELD_NOTE,
     AlternativeConsidered,
     Citation,
     ConfidenceInputs,
@@ -44,6 +45,8 @@ from backend.shared.models.finding import (
 )
 from backend.shared.recommendation_checks import (
     REMEDIATION_POLICY_VERSION,
+    RETAINABLE_CONFIGURATIONS,
+    configuration_detection,
     context_remediation_reasons,
     recommends_vpc_for_function_url,
     repair_ebs_capacity_advice,
@@ -65,7 +68,7 @@ _MODEL_MAX_QUANTITY = 4
 # Prompt prose/schema are unchanged; the model-facing facts now include explicit
 # boundary, key-consumer and invocation-path context. Keep this input revision
 # distinct from the frozen P1 generator baseline.
-PROMPT_VERSION = "reason_prompt@2026-11-15-facts"
+PROMPT_VERSION = "reason_prompt@2026-12-10-verified-config"
 
 _TOOL_NAME = "emit_findings"
 # The most model findings a review keeps. Uncapped, a large submission
@@ -376,6 +379,23 @@ _FINDING_INPUT_SCHEMA = {
                             "additionalProperties": False,
                         },
                     },
+                    "declared_detection": {
+                        "type": ["object", "null"],
+                        "description": (
+                            "Backup evidence for a fact or inference about one exact setting. "
+                            "Use s3_object_lock_disabled for object_lock_enabled=false, "
+                            "ebs_encryption_disabled for encrypted=false, or "
+                            "lambda_url_without_iam for authorization_type=NONE. Use the exact "
+                            "Terraform resource address in both this object and the finding or "
+                            "evidence. Return null for other findings."
+                        ),
+                        "properties": {
+                            "id": {"type": "string", "enum": list(RETAINABLE_CONFIGURATIONS)},
+                            "resource": {"type": "string"},
+                        },
+                        "required": ["id", "resource"],
+                        "additionalProperties": False,
+                    },
                     "plain": _PLAIN_SCHEMA,
                 },
                 "required": [
@@ -390,6 +410,7 @@ _FINDING_INPUT_SCHEMA = {
                     "risk_impact",
                     "recommendation",
                     "alternatives_considered",
+                    "declared_detection",
                     "plain",
                 ],
                 "additionalProperties": False,
@@ -878,6 +899,7 @@ def verify_model_findings(
     failures: list[str] = []
     findings: list[Finding] = []
     citations = {}
+    retained_detections = set()
     for index, item in enumerate(raw_findings):
         if not isinstance(item, dict):
             failures.append(f"finding[{index}]: expected an object")
@@ -900,15 +922,10 @@ def verify_model_findings(
             continue
 
         citations[index] = citation
-        if recommends_vpc_for_function_url(
+        wrong_url_fix = recommends_vpc_for_function_url(
             " ".join(str(item.get(k) or "") for k in ("finding", "evidence")),
             str(item.get("recommendation") or ""),
-        ):
-            failures.append(
-                f"finding[{index}]: recommendation does not fix the stated problem "
-                "(a VPC does not restrict a function URL)"
-            )
-            continue
+        )
 
         # Invalid plain text is already discarded, so it must not suppress a
         # safe core finding. Check only text that would actually be retained.
@@ -936,6 +953,41 @@ def verify_model_findings(
                 plain = plain.model_copy(update={"action": repaired["plain"]["action"]})
             operation_errors = []
             adjusted = True
+        if not context_errors and (
+            detection := configuration_detection(policy_item, terraform_resources, operation_errors)
+        ):
+            evidence = detection["evidence"]
+            if evidence not in retained_detections:
+                findings.append(
+                    Finding(
+                        finding_id=str(uuid.uuid4()),
+                        review_id=review_id,
+                        type=FindingType.DETERMINISTIC_RULE_RESULT,
+                        **detection,
+                        confidence=1.0,
+                        confidence_inputs=ConfidenceInputs(
+                            evidence_directness=1.0, source_agreement=0.0, rule_determinism=1.0
+                        ),
+                        recommendation=FIX_WITHHELD_NOTE,
+                        remediation_withheld=True,
+                        framework_mapping=[],
+                        depth_level=depth_level,
+                        model_id=model_id,
+                        prompt_version=PROMPT_VERSION,
+                        corpus_version=corpus_version,
+                        deterministic_rule_version=deterministic_rule_version,
+                        parent_finding_id=parent_finding_id,
+                    )
+                )
+                retained_detections.add(evidence)
+                continue
+
+        if wrong_url_fix:
+            failures.append(
+                f"finding[{index}]: recommendation does not fix the stated problem "
+                "(a VPC does not restrict a function URL)"
+            )
+            continue
         if operation_errors:
             failures.append(
                 f"finding[{index}]: unsupported remediation operation "
@@ -1173,6 +1225,7 @@ def reason_node(state: dict) -> dict:
                 "emitted": len(raw_findings) + capped,
                 "capped": capped,
                 "accepted": len(model_findings),
+                "fixes_withheld": sum(f.remediation_withheld for f in model_findings),
                 "rejected": rejected,
             }
         )

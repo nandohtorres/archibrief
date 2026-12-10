@@ -842,6 +842,7 @@ def test_reasoning_logs_sizes_and_rejection_kinds_never_text(capsys):
         "emitted": 2,
         "capped": 0,
         "accepted": 1,
+        "fixes_withheld": 0,
         "rejected": {"quote_not_in_chunk": 1},
     }
 
