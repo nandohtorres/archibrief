@@ -194,11 +194,8 @@ for (const { name, width, height } of viewports) {
           await overview.getByRole("button", { name: "Show the focused map" }).click();
         }
         await page.getByRole("tab", { name: /^Stakeholder/ }).click();
-        await expect(
-          page
-            .getByRole("tabpanel", { name: "Stakeholder" })
-            .getByRole("heading", { name: "Findings", exact: true }),
-        ).toBeVisible();
+        await expect(page.getByRole("tabpanel", { name: "Stakeholder" })).toBeVisible();
+        await expect(page.locator("#finding-list-heading")).toHaveText("Findings");
         if (step7Mode || step6Mode || step5Mode) await openRecommended();
         await record(`${id}-stakeholder`);
       }

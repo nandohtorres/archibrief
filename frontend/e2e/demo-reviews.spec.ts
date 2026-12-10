@@ -134,11 +134,9 @@ test.describe("demo reviews from saved files", () => {
     await page.getByRole("link", { name: "See a demo review" }).first().click();
     await expect(page.locator("#report-heading")).toHaveText("The 2019 bank breach pattern");
     await page.getByRole("tab", { name: /^Stakeholder/ }).click();
-    await expect(
-      page
-        .getByRole("tabpanel", { name: "Stakeholder" })
-        .getByRole("heading", { name: "Findings", exact: true }),
-    ).toBeVisible();
+    // One shared Findings heading sits above both reader views (round 4).
+    await expect(page.getByRole("tabpanel", { name: "Stakeholder" })).toBeVisible();
+    await expect(page.locator("#finding-list-heading")).toHaveText("Findings");
     expect(apiCalls).toEqual([]);
   });
 

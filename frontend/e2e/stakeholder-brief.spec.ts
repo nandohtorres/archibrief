@@ -14,7 +14,7 @@ test.describe("Stakeholder Brief", () => {
 
   test("shows the brief with tiers and no money", async ({ page }) => {
     const panel = page.locator("#stakeholder-panel");
-    await expect(panel.getByRole("heading", { name: "Findings", exact: true })).toBeVisible();
+    await expect(page.locator("#finding-list-heading")).toHaveText("Findings");
     const about = panel.locator("details.brief-about");
     await expect(about).not.toHaveAttribute("open", "");
     await expect(panel.getByRole("complementary", { name: "Review coverage" })).toBeHidden();
@@ -122,8 +122,8 @@ test("the stakeholder list starts at Findings and uses the Engineer list width",
   const engineer = (await page.getByRole("list", { name: "Findings", exact: true }).boundingBox())!;
   await page.getByRole("tab", { name: "Stakeholder" }).click();
   const brief = page.locator(".stakeholder-brief");
-  await expect(brief.locator(":scope > :nth-child(1) > h2")).toHaveText("Findings");
-  const list = brief.locator(":scope > :nth-child(2)");
+  await expect(page.locator("#finding-list-heading")).toHaveText("Findings");
+  const list = brief.locator(":scope > :nth-child(1)");
   await expect(list.locator(".brief-row").first()).toBeVisible();
   const stakeholder = (await list.boundingBox())!;
   expect(stakeholder.width).toBe(engineer.width);
