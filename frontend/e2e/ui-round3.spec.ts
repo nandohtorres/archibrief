@@ -120,11 +120,17 @@ for (const width of [1440, 390]) {
       await nextEngineerButton.press("Enter");
       await expect(nextEngineerButton).toHaveAttribute("aria-expanded", "true");
       await expect(selectedEngineer).toHaveCount(1);
-      await expect(selectedEngineer).toHaveCSS("outline-style", "solid");
+      expect(
+        await selectedEngineer.evaluate((el) => getComputedStyle(el, "::after").borderTopStyle),
+      ).toBe("solid");
       await expect(selectedEngineer.locator(".inline-finding-detail")).toBeVisible();
-      await expect(
-        page.locator(".finding-list > li > button[aria-expanded=false]").first().locator(".."),
-      ).toHaveCSS("outline-style", "none");
+      expect(
+        await page
+          .locator(".finding-list > li > button[aria-expanded=false]")
+          .first()
+          .locator("..")
+          .evaluate((el) => getComputedStyle(el, "::after").borderTopStyle),
+      ).toBe("none");
       await expect(
         page.getByText("Findings outside the diagram", { exact: false }).first(),
       ).toBeAttached();
@@ -147,8 +153,12 @@ for (const width of [1440, 390]) {
       await firstSummary.focus();
       await firstSummary.press("Space");
       await expect(brief.first()).toHaveAttribute("open", "");
-      await expect(brief.first()).toHaveCSS("outline-style", "solid");
-      await expect(nextBrief).toHaveCSS("outline-style", "none");
+      expect(
+        await brief.first().evaluate((el) => getComputedStyle(el, "::after").borderTopStyle),
+      ).toBe("solid");
+      expect(await nextBrief.evaluate((el) => getComputedStyle(el, "::after").borderTopStyle)).toBe(
+        "none",
+      );
       await expectNoHorizontalScroll(page);
       await capture(page, "bank-stakeholder", width, theme);
     });
