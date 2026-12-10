@@ -44,6 +44,9 @@ from backend.shared.trivy_checks import TRUSTED_CHECK_IDS, TRUSTED_CHECKS
 DEFAULT_TRIVY_PATH = "/opt/bin/trivy"
 SCAN_TIMEOUT_SECONDS = 60
 MAX_RESULTS = 200
+# Leave room inside the 6 MiB synchronous Lambda payload in both hops.
+MAX_RESULTS_BYTES = 256 * 1024
+_SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 NEUTRALIZED_SOURCE = "./.archibrief-remote-module-removed"
 # A port nothing listens on: any HTTP(S) request Trivy attempts fails fast.
 _DEAD_PROXY = "http://127.0.0.1:9"
@@ -208,13 +211,11 @@ def _module_for(target: Path, root: Path) -> str:
     return "" if relative == "." else PurePosixPath(*Path(relative).parts).as_posix()
 
 
-def trusted_results(
-    report: dict, scan_dir: str, files: list[str], *, bounded: bool = True
-) -> list[dict]:
-    """Keep only trusted, failing checks, as small identifier-only records."""
+def _scanner_candidates(report: dict, scan_dir: str, files: list[str]) -> list[tuple[int, dict]]:
+    """Extract trusted failures and keep severity only for ordering."""
     directories = [os.path.dirname(os.path.abspath(f)) for f in files]
     module_root = Path(os.path.commonpath(directories)) if directories else Path(scan_dir)
-    results: list[dict] = []
+    results: list[tuple[int, dict]] = []
     for result in report.get("Results") or []:
         target = Path(scan_dir) / result.get("Target", "")
         for item in result.get("Misconfigurations") or []:
@@ -223,16 +224,20 @@ def trusted_results(
                 continue
             cause = item.get("CauseMetadata") or {}
             address = _INSTANCE_INDEX.sub("", str(cause.get("Resource", "")))
+            rank = _SEVERITY_RANK.get(str(item.get("Severity", "")).upper(), 4)
             if re.fullmatch(r"module\.[A-Za-z0-9_-]+(?:\.module\.[A-Za-z0-9_-]+)*", address):
                 results.append(
-                    {
-                        "check_id": check_id,
-                        "scope": "module",
-                        "resource_key": "/".join(address.split(".")[1::2]),
-                        "file": PurePosixPath(*Path(result.get("Target", "")).parts).as_posix(),
-                        "start_line": int(cause.get("StartLine") or 0),
-                        "end_line": int(cause.get("EndLine") or 0),
-                    }
+                    (
+                        rank,
+                        {
+                            "check_id": check_id,
+                            "scope": "module",
+                            "resource_key": "/".join(address.split(".")[1::2]),
+                            "file": PurePosixPath(*Path(result.get("Target", "")).parts).as_posix(),
+                            "start_line": int(cause.get("StartLine") or 0),
+                            "end_line": int(cause.get("EndLine") or 0),
+                        },
+                    )
                 )
                 continue
             resource_type, _, name = address.rpartition(".")
@@ -243,27 +248,52 @@ def trusted_results(
                 continue
             module = _module_for(target.resolve(), module_root.resolve())
             results.append(
-                {
-                    "check_id": check_id,
-                    "resource_type": resource_type,
-                    "resource_key": scoped_key(module, name),
-                    "file": PurePosixPath(*Path(result.get("Target", "")).parts).as_posix(),
-                    "start_line": int(cause.get("StartLine") or 0),
-                    "end_line": int(cause.get("EndLine") or 0),
-                    **({"module_origin": True} if address.startswith("module.") else {}),
-                }
+                (
+                    rank,
+                    {
+                        "check_id": check_id,
+                        "resource_type": resource_type,
+                        "resource_key": scoped_key(module, name),
+                        "file": PurePosixPath(*Path(result.get("Target", "")).parts).as_posix(),
+                        "start_line": int(cause.get("StartLine") or 0),
+                        "end_line": int(cause.get("EndLine") or 0),
+                        **({"module_origin": True} if address.startswith("module.") else {}),
+                    },
+                )
             )
-    # Keep one result for each concern before retaining more of a noisy
-    # concern. Input order must not let hundreds of bucket checks hide RDS.
-    if len(results) <= MAX_RESULTS:
-        return results
-    first, rest, seen = [], [], set()
-    for result in results:
-        concern = TRUSTED_CHECKS[result["check_id"]].concern
-        (rest if concern in seen else first).append(result)
-        seen.add(concern)
-    ordered = first + rest
-    return ordered
+    return results
+
+
+def trusted_results(report: dict, scan_dir: str, files: list[str]) -> list[dict]:
+    return [result for _, result in _scanner_candidates(report, scan_dir, files)]
+
+
+def _cap_results(candidates: list[tuple[int, dict]]) -> list[dict]:
+    # Match the worker's JSON serialization. Count the list brackets and
+    # conservatively allow two delimiter bytes per entry.
+    sized = [(rank, result, len(json.dumps(result)) + 2) for rank, result in candidates]
+    if len(sized) <= MAX_RESULTS and 2 + sum(size for _, _, size in sized) <= MAX_RESULTS_BYTES:
+        return [result for _, result, _ in sized]
+    # At the same severity, keep one result per concern before repeats.
+    seen: set[tuple[int, str]] = set()
+
+    def priority(item: tuple[int, dict, int]) -> tuple[int, bool]:
+        rank, result, _ = item
+        key = (rank, TRUSTED_CHECKS[result["check_id"]].concern)
+        repeated = key in seen
+        seen.add(key)
+        return rank, repeated
+
+    kept: list[dict] = []
+    used = 2
+    for _, result, size in sorted(sized, key=priority):
+        if len(kept) == MAX_RESULTS:
+            break
+        if used + size > MAX_RESULTS_BYTES:
+            continue
+        kept.append(result)
+        used += size
+    return kept
 
 
 def scan_files(scan_dir: str, files: list[str], trivy_path: str | None = None) -> dict:
@@ -274,7 +304,9 @@ def scan_files(scan_dir: str, files: list[str], trivy_path: str | None = None) -
     neutralized = neutralize_remote_sources(files, scan_dir)
     defused = neutralize_ignore_directives(files)
     report = run_trivy(scan_dir, trivy_path)
-    results = trusted_results(report, scan_dir, files, bounded=False)
+    candidates = _scanner_candidates(report, scan_dir, files)
+    results = _cap_results(candidates)
+    dropped = len(candidates) - len(results)
     return {
         "status": "ok",
         "tool": "trivy",
@@ -282,8 +314,9 @@ def scan_files(scan_dir: str, files: list[str], trivy_path: str | None = None) -
         "neutralized_sources": neutralized,
         "neutralized_ignores": defused,
         "results": results,
-        "results_total": len(results),
-        "truncated": False,
+        "results_total": len(candidates),
+        "results_dropped": dropped,
+        "truncated": dropped > 0,
     }
 
 

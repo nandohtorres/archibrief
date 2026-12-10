@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import tarfile
 from pathlib import Path
@@ -208,9 +209,7 @@ def test_results_over_the_legacy_cap_are_preserved(tmp_path, monkeypatch):
     assert len(trusted_results(report, str(tmp_path), files)) == 10
 
 
-def test_complete_scan_keeps_all_results_and_late_resource_concerns(
-    tmp_path, monkeypatch
-):
+def test_scan_cap_keeps_more_severe_results_and_discloses_the_count(tmp_path, monkeypatch):
     from backend.lambdas.rule_engine.handler import run_rules
 
     monkeypatch.setattr(scan, "MAX_RESULTS", 3)
@@ -218,15 +217,19 @@ def test_complete_scan_keeps_all_results_and_late_resource_concerns(
     report = _report(
         "main.tf",
         [
-            *[_item("AWS-0090", f"aws_s3_bucket.b{i}") for i in range(4)],
-            _item("AWS-0180", "aws_db_instance.ledger"),
+            *[
+                {**_item("AWS-0090", f"aws_s3_bucket.b{i}"), "Severity": "LOW"}
+                for i in range(4)
+            ],
+            {**_item("AWS-0180", "aws_db_instance.ledger"), "Severity": "HIGH"},
         ],
     )
     monkeypatch.setattr(scan, "run_trivy", lambda *_a, **_k: report)
     result = scan.scan_files(str(tmp_path), files, trivy_path=__file__)
-    assert result["truncated"] is False
+    assert result["truncated"] is True
     assert result["results_total"] == 5
-    assert len(result["results"]) == 5
+    assert result["results_dropped"] == 2
+    assert [item["resource_key"] for item in result["results"]] == ["ledger", "b0", "b1"]
     parsed = {
         "resources": {
             "aws_db_instance": {"ledger": {"publicly_accessible": True}},
@@ -236,9 +239,32 @@ def test_complete_scan_keeps_all_results_and_late_resource_concerns(
     assert any(
         "ledger" in f.finding and "publicly accessible" in f.finding for f in findings
     )
-    assert not any(
-        f.type.value == "not-observable" and "truncat" in f.finding for f in findings
+    assert any(
+        f.type.value == "not-observable" and f.finding == "2 scanner results not shown"
+        for f in findings
     )
+
+
+def test_scan_caps_serialized_bytes_below_the_count_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(scan, "MAX_RESULTS_BYTES", 512)
+    files = [_write(tmp_path / "main.tf", "")]
+    report = _report(
+        "main.tf",
+        [
+            {**_item("AWS-0090", "aws_s3_bucket." + "b" * 450), "Severity": "CRITICAL"},
+            {**_item("AWS-0180", "aws_db_instance.ledger"), "Severity": "HIGH"},
+            _item("AWS-0090", "aws_s3_bucket.backup"),
+        ],
+    )
+    monkeypatch.setattr(scan, "run_trivy", lambda *_a, **_k: report)
+
+    result = scan.scan_files(str(tmp_path), files, trivy_path=__file__)
+
+    assert len(json.dumps(result["results"]).encode()) <= scan.MAX_RESULTS_BYTES
+    assert [item["resource_key"] for item in result["results"]] == ["ledger", "backup"]
+    assert result["results_total"] == 3
+    assert result["results_dropped"] == 1
+    assert result["truncated"] is True
 
 
 def test_missing_binary_reports_unavailable(tmp_path):
