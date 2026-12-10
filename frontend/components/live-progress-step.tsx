@@ -5,13 +5,15 @@ import { ArchitecturePreview } from "./architecture-view";
 export function ReviewSteps({
   current,
   skipUpload = false,
+  showDescriptions = false,
 }: {
   current?: number | null;
   skipUpload?: boolean;
+  showDescriptions?: boolean;
 }) {
   return (
     <ol className="review-steps" aria-label="Review stages">
-      {REVIEW_STAGES.map(({ id, macroLabel, microLabel }, index) => {
+      {REVIEW_STAGES.map(({ id, macroLabel, microLabel, description }, index) => {
         const step = index + 1;
         const skipped = skipUpload && id === "uploading";
         const complete = !skipped && current != null && step < current;
@@ -40,6 +42,7 @@ export function ReviewSteps({
             <span className="review-step-phase">
               {skipped ? "Skipped in this preview" : macroLabel}
             </span>
+            {showDescriptions && <p className="review-step-description">{description}</p>}
           </li>
         );
       })}

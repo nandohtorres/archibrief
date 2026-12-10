@@ -166,7 +166,7 @@ test("a saved dark theme is applied before paint, so nothing animates from light
   const state = await page.evaluate(() => ({
     transitions: document.getAnimations().filter((animation) => animation instanceof CSSTransition)
       .length,
-    heading: getComputedStyle(document.querySelector(".submission-demo-strip > p")!).color,
+    heading: getComputedStyle(document.querySelector(".submission-demo-strip > summary")!).color,
   }));
   expect(state.transitions).toBe(0);
   expect(state.heading).toBe("rgb(226, 226, 226)");

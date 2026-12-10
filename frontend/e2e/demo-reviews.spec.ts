@@ -65,10 +65,16 @@ test.describe("demo reviews from saved files", () => {
     });
 
     await page.goto(LIVE_URL);
-    const strip = page.getByRole("region", { name: "Finished demo reviews" });
-    await strip.getByText("Browse all demos", { exact: true }).click();
-    await expect(strip.getByRole("button")).toHaveCount(3);
-    await strip.getByRole("button", { name: "FEC databases: open the full report" }).click();
+    const shortcut = page.locator(".submission-demo-strip");
+    const toggle = shortcut.locator("summary");
+    await expect(shortcut).not.toHaveAttribute("open", "");
+    await toggle.focus();
+    await toggle.press("Enter");
+    const demos = shortcut.getByRole("list", { name: "Finished demo reviews" });
+    await expect(demos.getByRole("button")).toHaveCount(3);
+    const fec = demos.getByRole("button", { name: "FEC databases: open the full report" });
+    await fec.focus();
+    await fec.press("Enter");
 
     await expect(page.locator("#report-heading")).toHaveText(
       "Federal Election Commission databases",
@@ -92,7 +98,9 @@ test.describe("demo reviews from saved files", () => {
     await expect(
       page.getByText("Demo review · real public Terraform, checked by hand"),
     ).toBeVisible();
-    const provenance = page.getByRole("complementary", { name: "About this demo" });
+    const provenance = page
+      .locator(".report-header")
+      .getByRole("complementary", { name: "About this demo" });
     await expect(provenance.getByRole("link", { name: /Rhino Security Labs/ })).toHaveAttribute(
       "href",
       /^https:\/\/github\.com\/RhinoSecurityLabs\//,

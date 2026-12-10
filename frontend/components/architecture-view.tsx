@@ -839,7 +839,13 @@ export function FindingArchitecture({
   );
 }
 
-export function ArchitecturePreview({ graph }: { graph: ArchitectureGraph }) {
+export function ArchitecturePreview({
+  graph,
+  showDetails = true,
+}: {
+  graph: ArchitectureGraph;
+  showDetails?: boolean;
+}) {
   const layout = reviewArchitectureLayout(graph);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const onSelect = useCallback(
@@ -856,21 +862,26 @@ export function ArchitecturePreview({ graph }: { graph: ArchitectureGraph }) {
         onSelect={onSelect}
         preview
       />
-      <div className="architecture-panel" aria-live="polite">
-        {selected ? (
-          <NodeDetails node={selected} layout={layout} />
-        ) : (
-          <p className="architecture-meta">
-            Select a resource to see how it&apos;s configured and what it links to.
+      {showDetails && (
+        <>
+          <div className="architecture-panel" aria-live="polite">
+            {selected ? (
+              <NodeDetails node={selected} layout={layout} />
+            ) : (
+              <p className="architecture-meta">
+                Select a resource to see how it&apos;s configured and what it links to.
+              </p>
+            )}
+          </div>
+          <p className="review-boundary">
+            <strong>How this is drawn:</strong> straight from the submitted Terraform, without a
+            model. Settings resources (a bucket&rsquo;s encryption block, a policy attachment) are
+            folded into the resource they configure. Links are references in the code, not observed
+            traffic.
+            {graph.truncated && " This diagram shows the first 60 resources only."}
           </p>
-        )}
-      </div>
-      <p className="review-boundary">
-        <strong>How this is drawn:</strong> straight from the submitted Terraform, without a model.
-        Settings resources (a bucket&rsquo;s encryption block, a policy attachment) are folded into
-        the resource they configure. Links are references in the code, not observed traffic.
-        {graph.truncated && " This diagram shows the first 60 resources only."}
-      </p>
+        </>
+      )}
     </section>
   );
 }
