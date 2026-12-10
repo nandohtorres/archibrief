@@ -672,22 +672,28 @@ export function ReportWorkspace({
             )}
           </div>
 
+          {/* One reader switch for both views, on its own above the findings
+              (2026-12-10), so it keeps keyboard focus when the view changes. */}
+          <div className="reader-switch-row reader-switch-above">
+            <span className="reader-switch-label" aria-hidden="true">
+              Read this review as
+            </span>
+            {tabs}
+            <p className="reader-switch-hint">
+              {view === "technical"
+                ? "Code, evidence and sources for each finding"
+                : "Plain language: the risk, the ask and the effort"}
+            </p>
+          </div>
+
           <div
             className="report-content findings-content"
             data-mobile-detail={mobileDetail ? "" : undefined}
           >
-            {/* One heading row and one reader switch for both views, so the
-                switch keeps keyboard focus when the view changes (round 4). */}
             <div className="finding-section-heading">
               <h2 id="finding-list-heading" tabIndex={-1}>
                 Findings
               </h2>
-              <div className="reader-switch-row">
-                <span className="reader-switch-label" aria-hidden="true">
-                  Read as
-                </span>
-                {tabs}
-              </div>
             </div>
             {mobileDetail && (
               <button

@@ -92,22 +92,19 @@ for (const width of [1440, 390]) {
       await expect(header.getByRole("complementary", { name: "About this demo" })).toContainText(
         "Every finding was checked by hand",
       );
-      const switcher = page.locator(
-        ".findings-content .finding-section-heading .reader-switch-row",
-      );
+      const switcher = page.locator(".reader-switch-above");
       await expect(switcher).toBeVisible();
-      // Round 4: the switch sits on the Findings heading row, to its right.
+      // 2026-12-10: the switch sits on its own above the Findings card,
+      // centred, with an equal 16px gap to the title card and the findings.
       const heading = (await page.locator("#finding-list-heading").boundingBox())!;
       const row = (await switcher.boundingBox())!;
-      if (width > 680) {
-        expect(row.x).toBeGreaterThan(heading.x + heading.width);
-        expect(Math.abs(row.y + row.height / 2 - (heading.y + heading.height / 2))).toBeLessThan(
-          12,
-        );
-      } else {
-        // On phones the switch wraps below the heading.
-        expect(row.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
-      }
+      const summary = (await page.locator(".report-summary").boundingBox())!;
+      const findings = (await page.locator(".findings-content").boundingBox())!;
+      expect(row.y + row.height).toBeLessThanOrEqual(heading.y);
+      const above = row.y - (summary.y + summary.height);
+      const below = findings.y - (row.y + row.height);
+      expect(Math.abs(above - below)).toBeLessThan(2);
+      expect(below).toBeLessThanOrEqual(17);
 
       const engineer = page.locator(".finding-list > li");
       const selectedEngineer = page.locator(".finding-list > li:has(> button[aria-expanded=true])");
