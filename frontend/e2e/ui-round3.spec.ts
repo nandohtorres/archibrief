@@ -92,18 +92,29 @@ for (const width of [1440, 390]) {
       await expect(header.getByRole("complementary", { name: "About this demo" })).toContainText(
         "Every finding was checked by hand",
       );
-      const switcher = page.locator(".findings-content > .reader-switch-row");
-      await expect(switcher).toHaveCSS("padding-top", "24px");
+      const switcher = page.locator(
+        ".findings-content .finding-section-heading .reader-switch-row",
+      );
+      await expect(switcher).toBeVisible();
+      // Round 4: the switch sits on the Findings heading row, to its right.
+      const heading = (await page.locator("#finding-list-heading").boundingBox())!;
       const row = (await switcher.boundingBox())!;
-      const label = (await switcher.locator(".reader-switch-label").boundingBox())!;
-      const tabs = (await switcher.getByRole("tablist").boundingBox())!;
-      expect(Math.abs(label.x + tabs.x + tabs.width - 2 * row.x - row.width)).toBeLessThan(2);
+      if (width > 680) {
+        expect(row.x).toBeGreaterThan(heading.x + heading.width);
+        expect(Math.abs(row.y + row.height / 2 - (heading.y + heading.height / 2))).toBeLessThan(
+          12,
+        );
+      } else {
+        // On phones the switch wraps below the heading.
+        expect(row.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
+      }
 
       const engineer = page.locator(".finding-list > li");
       const selectedEngineer = page.locator(".finding-list > li:has(> button[aria-expanded=true])");
       await expect(selectedEngineer).toHaveCount(1);
-      await expect(selectedEngineer).toHaveCSS("outline-width", "2px");
-      await expect(selectedEngineer).toHaveCSS("outline-offset", "-2px");
+      expect(
+        await selectedEngineer.evaluate((el) => getComputedStyle(el, "::after").borderTopWidth),
+      ).toBe("2px");
       await expect(selectedEngineer.locator(":scope > button")).toHaveCSS(
         "box-shadow",
         /5px 0px 0px 0px inset/,
@@ -116,11 +127,17 @@ for (const width of [1440, 390]) {
       await nextEngineerButton.press("Enter");
       await expect(nextEngineerButton).toHaveAttribute("aria-expanded", "true");
       await expect(selectedEngineer).toHaveCount(1);
-      await expect(selectedEngineer).toHaveCSS("outline-style", "solid");
+      expect(
+        await selectedEngineer.evaluate((el) => getComputedStyle(el, "::after").borderTopStyle),
+      ).toBe("solid");
       await expect(selectedEngineer.locator(".inline-finding-detail")).toBeVisible();
-      await expect(
-        page.locator(".finding-list > li > button[aria-expanded=false]").first().locator(".."),
-      ).toHaveCSS("outline-style", "none");
+      expect(
+        await page
+          .locator(".finding-list > li > button[aria-expanded=false]")
+          .first()
+          .locator("..")
+          .evaluate((el) => getComputedStyle(el, "::after").borderTopStyle),
+      ).toBe("none");
       await expect(
         page.getByText("Findings outside the diagram", { exact: false }).first(),
       ).toBeAttached();
@@ -135,15 +152,20 @@ for (const width of [1440, 390]) {
       await nextBriefSummary.focus();
       await nextBriefSummary.press("Enter");
       await expect(nextBrief).toHaveAttribute("open", "");
-      await expect(nextBrief).toHaveCSS("outline-width", "2px");
-      await expect(nextBrief).toHaveCSS("outline-offset", "-2px");
+      expect(await nextBrief.evaluate((el) => getComputedStyle(el, "::after").borderTopWidth)).toBe(
+        "2px",
+      );
       await expect(nextBrief.locator(".brief-row-body")).toBeVisible();
       const firstSummary = brief.first().locator(":scope > summary");
       await firstSummary.focus();
       await firstSummary.press("Space");
       await expect(brief.first()).toHaveAttribute("open", "");
-      await expect(brief.first()).toHaveCSS("outline-style", "solid");
-      await expect(nextBrief).toHaveCSS("outline-style", "none");
+      expect(
+        await brief.first().evaluate((el) => getComputedStyle(el, "::after").borderTopStyle),
+      ).toBe("solid");
+      expect(await nextBrief.evaluate((el) => getComputedStyle(el, "::after").borderTopStyle)).toBe(
+        "none",
+      );
       await expectNoHorizontalScroll(page);
       await capture(page, "bank-stakeholder", width, theme);
     });

@@ -253,7 +253,10 @@ export function ReportQuestions({
           <h2 id="questions-heading" tabIndex={-1}>
             Ask about this architecture
           </h2>
-          <p>Answers come from this review&apos;s findings and AWS guidance.</p>
+          <p>
+            Answers by Claude Sonnet 4.6 on Amazon Bedrock, grounded in this review&apos;s findings
+            and retrieved AWS guidance documents, with citations.
+          </p>
         </div>
         <span className="concept-label">
           {mode === "live"
@@ -266,7 +269,7 @@ export function ReportQuestions({
 
       {mode === "live" && !readOnly && suggested.length > 0 && (
         <div className="suggested-prompts" aria-label="Suggested questions">
-          {suggested.map((s) => (
+          {suggested.slice(0, 2).map((s) => (
             <button
               type="button"
               key={s.id}
@@ -281,7 +284,7 @@ export function ReportQuestions({
       )}
       {mode === "sample" && demoChat && demoChat.suggested.length > 0 && (
         <div className="suggested-prompts" aria-label="Suggested questions">
-          {demoChat.suggested.map((entry, index) => (
+          {demoChat.suggested.slice(0, 2).map((entry, index) => (
             <button
               type="button"
               key={entry.suggested_id ?? index}
@@ -294,7 +297,7 @@ export function ReportQuestions({
       )}
       {mode === "fixture" && (
         <div className="suggested-prompts" aria-label="Suggested questions">
-          {FIXTURE_PROMPTS.map((prompt) => (
+          {FIXTURE_PROMPTS.slice(0, 2).map((prompt) => (
             <button type="button" key={prompt} onClick={() => askFixture(prompt)}>
               {prompt}
             </button>

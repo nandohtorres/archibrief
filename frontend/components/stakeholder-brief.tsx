@@ -42,6 +42,8 @@ interface StakeholderBriefProps {
   titled?: boolean;
   selectedFindingId?: string | null;
   onSelectFinding: (findingId: string | null) => void;
+  // The page shows one shared Findings heading above both reader views.
+  hideHeading?: boolean;
 }
 
 const SEVERITY_BARS: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1 };
@@ -276,6 +278,7 @@ export function StakeholderBrief({
   titled = false,
   selectedFindingId,
   onSelectFinding,
+  hideHeading = false,
 }: StakeholderBriefProps) {
   const root = useRef<HTMLDivElement>(null);
   // Printing shows every row expanded, then puts the rows back.
@@ -312,9 +315,11 @@ export function StakeholderBrief({
   });
   return (
     <div className="stakeholder-brief" ref={root}>
-      <div className="finding-section-heading">
-        <h2>Findings</h2>
-      </div>
+      {!hideHeading && (
+        <div className="finding-section-heading">
+          <h2>Findings</h2>
+        </div>
+      )}
 
       {model.rows.length > 0 && (
         <div className="guided-findings brief-findings">
