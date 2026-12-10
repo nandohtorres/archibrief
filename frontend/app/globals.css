@@ -5939,3 +5939,93 @@ textarea::placeholder {
     background-clip: content-box;
   }
 }
+
+/* New review, tonal (option B, 2026-12-10): accent tint, accent text, 8px
+   corners like the cards, plus then label. The hero's Submit button stays
+   the page's main action. */
+.site-header .header-new-review,
+.site-header.review-dock .header-new-review {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 8px;
+  background: var(--accent-tint);
+  background-clip: border-box;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.site-header .header-new-review:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.site-header .header-new-review:active {
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+}
+
+.site-header .header-new-review:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.site-header .header-new-review .dock-new-review-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.site-header .header-new-review > span {
+  display: inline;
+}
+
+@media (max-width: 680px) {
+  .site-header .header-new-review {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px 0 9px;
+  }
+
+  /* Review pages on phones: the plus alone, in a 44px tonal square. */
+  .site-header.review-dock .header-new-review {
+    justify-content: center;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .site-header.review-dock .header-new-review > span {
+    display: none;
+  }
+
+  .site-header.review-dock .header-new-review .dock-new-review-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Home and submit pages: the tonal button replaces the earlier compact pill. */
+.redesign-site-header:not(.review-dock) .header-new-review {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px 0 10px;
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background-clip: border-box;
+}
+
+@media (max-width: 680px) {
+  .redesign-site-header:not(.review-dock) .header-new-review {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px 0 9px;
+  }
+}
