@@ -605,6 +605,23 @@ export function ReportWorkspace({
                   })}{" "}
                   UTC
                 </p>
+                {demo && (
+                  <aside className="demo-provenance" aria-label="About this demo">
+                    <p>
+                      <strong>Source:</strong>{" "}
+                      <a href={demo.sourceUrl} target="_blank" rel="noopener noreferrer">
+                        {demo.source}
+                      </a>{" "}
+                      · {demo.license}
+                    </p>
+                    <p className="demo-provenance-note">
+                      {demo.disclaimer} Every finding was checked by hand against the code.
+                      {reviewerNotes.size > 0
+                        ? ` ${reviewerNotes.size === 1 ? "One finding carries" : `${reviewerNotes.size} findings carry`} a reviewer note from that check.`
+                        : " The check found nothing to correct."}
+                    </p>
+                  </aside>
+                )}
               </div>
               <div className="report-header-actions">
                 {source === "live" && canChange && getApiBaseUrl() && (
@@ -623,23 +640,6 @@ export function ReportWorkspace({
                 Shared read-only link. Chat and Go deeper are available in the browser that ran this
                 review.
               </p>
-            )}
-            {demo && (
-              <aside className="demo-provenance" aria-label="About this demo">
-                <p>
-                  <strong>Source:</strong>{" "}
-                  <a href={demo.sourceUrl} target="_blank" rel="noopener noreferrer">
-                    {demo.source}
-                  </a>{" "}
-                  · {demo.license}
-                </p>
-                <p className="demo-provenance-note">
-                  {demo.disclaimer} Every finding was checked by hand against the code.
-                  {reviewerNotes.size > 0
-                    ? ` ${reviewerNotes.size === 1 ? "One finding carries" : `${reviewerNotes.size} findings carry`} a reviewer note from that check.`
-                    : " The check found nothing to correct."}
-                </p>
-              </aside>
             )}
           </div>
 

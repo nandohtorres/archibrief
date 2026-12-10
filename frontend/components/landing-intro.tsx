@@ -69,27 +69,12 @@ export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: La
         </div>
       </div>
 
-      <section className="landing-section" id="readers" aria-labelledby="readers-heading">
-        <div className="landing-section-head">
-          <h2 id="readers-heading">Built for both sides of the approval</h2>
-          <p>Every hour a fix waits for approval is an hour the system stays exposed.</p>
-        </div>
-        <ul className="landing-readers">
-          <li>
-            <strong>The engineer who fixes it</strong>
-            <p>Review the evidence, the proposed fix and the confidence behind each finding.</p>
-          </li>
-          <li>
-            <strong>The person who approves the work</strong>
-            <p>Read what could happen, what work is proposed and what would still be exposed.</p>
-          </li>
-        </ul>
-      </section>
-
-      <section className="landing-section" aria-labelledby="example-heading">
+      <section className="landing-section" id="readers" aria-labelledby="example-heading">
         <div className="landing-section-head">
           <h2 id="example-heading">One finding, two readers</h2>
-          <p>An EC2 finding from the saved 2019 bank breach demo.</p>
+          <p>
+            See how an engineer and the person approving the fix read the same bank demo finding.
+          </p>
         </div>
         <div className="reader-switch-row">
           <div className="report-view-switch" role="group" aria-label="Reader">
@@ -109,6 +94,11 @@ export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: La
             </button>
           </div>
         </div>
+        <p className="landing-reader-description" aria-live="polite">
+          {reader === "engineer"
+            ? "Review the evidence, the proposed fix and the confidence behind the finding."
+            : "See what could happen, what work is proposed and what would still be exposed."}
+        </p>
         <div className="landing-example" data-finding-id={record.finding_id}>
           {reader === "engineer" ? (
             <article className="landing-example-card">
@@ -180,7 +170,7 @@ export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: La
           <h2 id="landing-map-heading">Architecture drawn from the code</h2>
           <p>Explore the resources and Terraform references in the same saved bank demo.</p>
         </div>
-        <ArchitecturePreview graph={graph} />
+        <ArchitecturePreview graph={graph} showDetails={false} />
       </section>
 
       <section className="landing-section" id="how" aria-labelledby="how-heading">
@@ -188,7 +178,7 @@ export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: La
           <h2 id="how-heading">What happens to your Terraform</h2>
           <p>The seven steps shown as a review runs.</p>
         </div>
-        <ReviewSteps />
+        <ReviewSteps showDescriptions />
       </section>
 
       <section className="landing-section" id="samples" aria-labelledby="samples-heading">

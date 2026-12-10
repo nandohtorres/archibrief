@@ -22,7 +22,10 @@ export function DemoCards({ openingId, onOpen, variant = "compact" }: DemoCardsP
     let active = true;
     fetchDemoIndex()
       .then((entries) => {
-        if (active) setDemos(entries);
+        if (active) {
+          setDemos(entries);
+          setLoadFailed(entries.length === 0);
+        }
       })
       .catch((error: unknown) => {
         console.error("demo index could not be loaded", error);
@@ -68,49 +71,41 @@ export function DemoCards({ openingId, onOpen, variant = "compact" }: DemoCardsP
     );
   }
 
-  return (
-    <section className="demo-strip submission-demo-strip" aria-label="Finished demo reviews">
-      <p>
-        No Terraform handy? <a href={FEATURED_DEMO_HREF}>Open a finished demo</a>
+  if (loadFailed) {
+    return (
+      <p className="submission-demo-strip">
+        No Terraform to submit? <a href={FEATURED_DEMO_HREF}>Open a finished demo</a>
       </p>
-      {!loadFailed && demos.length > 0 && (
-        <details>
-          <summary>Browse all demos</summary>
-          <div className="demo-strip-grid">
-            {demos.map((demo) => {
-              const label = demo.shortTitle ?? demo.title;
-              return (
+    );
+  }
+
+  return (
+    <details className="submission-demo-strip">
+      <summary>
+        No Terraform to submit? <strong>Open a finished demo</strong>
+      </summary>
+      {demos.length > 0 ? (
+        <ul className="demo-strip-list" aria-label="Finished demo reviews">
+          {demos.map((demo) => {
+            const label = demo.shortTitle ?? demo.title;
+            return (
+              <li key={demo.id}>
                 <button
-                  key={demo.id}
-                  type="button"
                   className="demo-strip-button"
+                  type="button"
                   disabled={openingId !== null}
                   aria-label={`${label}: open the full report`}
                   onClick={() => onOpen(demo)}
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M14 3h7v7" />
-                    <path d="M10 14 21 3" />
-                    <path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
-                  </svg>
-                  <span>
-                    <strong>{openingId === demo.id ? "Opening…" : label}</strong>
-                    <small>{demo.tag ?? demo.subtitle}</small>
-                  </span>
+                  {openingId === demo.id ? "Opening…" : label}
                 </button>
-              );
-            })}
-          </div>
-        </details>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p role="status">Loading demos…</p>
       )}
-    </section>
+    </details>
   );
 }

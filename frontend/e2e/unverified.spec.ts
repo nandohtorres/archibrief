@@ -28,7 +28,12 @@ for (const theme of ["light", "dark"]) {
     );
     await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    const section = page.locator("details.unable-to-verify");
+    const panel = page.getByRole("region", { name: "Unable to verify", exact: true });
+    await expect(panel).toContainText(
+      "These claims didn't pass a check. Review them yourself before acting.",
+    );
+    await expect(panel).toHaveCSS("border-top-width", "2px");
+    const section = panel.locator("details.unable-to-verify");
     await expect(section).toBeVisible();
     await expect(section).not.toHaveAttribute("open", "");
     await section.locator("summary").focus();
@@ -169,4 +174,17 @@ test("older schema rejections explain why no claim text is available", async ({ 
   await expect(section).toBeVisible();
   await section.locator("summary").click();
   await expect(section).toContainText("did not save their text");
+});
+
+test("a review with no rejected claims still shows the warning section", async ({ page }) => {
+  await page.route("**/demos/reports/breach-pattern.json", (route) =>
+    route.fulfill({
+      json: { ...fixtureReport, unverified_findings: [], disproved_findings: [] },
+    }),
+  );
+  await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
+  const section = page.getByRole("region", { name: "Unable to verify", exact: true });
+  await expect(section).toContainText("No claims failed a check in this review.");
+  await expect(section).toHaveCSS("border-top-width", "2px");
+  await expect(section.locator("details")).toHaveCount(0);
 });

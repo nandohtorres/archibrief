@@ -18,9 +18,11 @@ test.describe("landing page", () => {
     ).toBeVisible();
     await expect(page.getByRole("heading", { name: "One finding, two readers" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Submit your Terraform" })).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Open a finished demo", exact: true }),
-    ).toHaveAttribute("href", "/?demo=breach-pattern");
+    const shortcut = page.locator(".submission-demo-strip");
+    await expect(shortcut.locator("summary")).toHaveText(
+      "No Terraform to submit? Open a finished demo",
+    );
+    await expect(shortcut.getByRole("list")).toBeHidden();
     // Visitors learn there's a daily limit before they submit; there's no key field.
     await expect(page.locator(".limits-note")).toContainText("a few run each day");
     await expect(page.getByLabel("Admin key")).toHaveCount(0);
@@ -52,6 +54,10 @@ test.describe("landing page", () => {
     const cards = example.getByRole("article");
     const switcher = example.getByRole("group", { name: "Reader" });
     await expect(cards).toHaveCount(1);
+    await expect(
+      page.getByRole("heading", { name: "Built for both sides of the approval" }),
+    ).toHaveCount(0);
+    await expect(example.locator(".landing-reader-description")).toContainText("the proposed fix");
     await expect(switcher.getByRole("button", { name: "Engineer" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -62,6 +68,9 @@ test.describe("landing page", () => {
     }
     await switcher.getByRole("button", { name: "Stakeholder" }).click();
     await expect(cards).toHaveCount(1);
+    await expect(example.locator(".landing-reader-description")).toContainText(
+      "what would still be exposed",
+    );
     const entry = BRIEF_ENTRIES.ec2_imdsv2;
     await expect(cards).toContainText(entry.title);
     await expect(cards).toContainText(entry.risk);
@@ -70,6 +79,8 @@ test.describe("landing page", () => {
     await expect(example.getByRole("button", { name: /simple|detailed/i })).toHaveCount(0);
     const map = page.getByRole("region", { name: "Architecture drawn from the code" });
     const resource = map.getByRole("button", { name: /ec2-vulnerable-proxy-server/ });
+    await expect(map.locator(".architecture-panel")).toHaveCount(0);
+    await expect(map.getByText("How this is drawn:", { exact: true })).toHaveCount(0);
     await resource.click();
     await expect(resource).toHaveAttribute("aria-pressed", "true");
     await expect(example.getByRole("link", { name: "Open the saved bank demo" })).toHaveAttribute(
