@@ -98,7 +98,8 @@ for (const width of [1440, 390]) {
       // centred, with an equal 16px gap to the title card and the findings.
       const heading = (await page.locator("#finding-list-heading").boundingBox())!;
       const row = (await switcher.boundingBox())!;
-      const summary = (await page.locator(".report-summary").boundingBox())!;
+      // The verdict now sits between the title card and the switch.
+      const summary = (await page.locator(".review-verdict").boundingBox())!;
       const findings = (await page.locator(".findings-content").boundingBox())!;
       expect(row.y + row.height).toBeLessThanOrEqual(heading.y);
       const above = row.y - (summary.y + summary.height);

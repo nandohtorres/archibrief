@@ -49,6 +49,9 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(`${LIVE_URL}/?demo=${id}`);
+      // Phones open on the list (results first, 2026-12-10); open the priority finding.
+      if ((page.viewportSize()?.width ?? 1440) < 900)
+        await page.locator(".finding-list > li > button[aria-expanded=true]").click();
       const overview = page.locator("#architecture-impact [data-review-map]");
       await expect(overview).toHaveAttribute(
         "data-focus-map",

@@ -149,6 +149,9 @@ for (const { width, height, colorScheme } of [
     // Step 8: the priority card is open on load.
     const card = page.locator("#stakeholder-panel details.brief-row[open]");
     await expect(card).toHaveCount(1);
+    // Phones open on the list (results first, 2026-12-10); tapping the open
+    // card's row reads it.
+    if (width < 900) await card.locator(":scope > summary").click();
     await expect(card.locator(".brief-story-section > h5, .finding-architecture > h5")).toHaveText([
       "What could happen",
       "What we're asking you to approve",

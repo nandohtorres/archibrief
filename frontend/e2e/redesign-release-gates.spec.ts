@@ -1,7 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   readStakeholderView,
   withStakeholderView,
@@ -34,9 +34,9 @@ const themes = ["light", "dark"] as const;
 const forbiddenCopy =
   /checked, fine|mostly free|closes it|check every claim|one conversation|sav(?:e|es|ing) (?:you )?(?:hours|time)/i;
 
-async function download(page: Page, toggle: Locator, choice: string) {
-  await toggle.click();
-  const option = toggle.locator("..").getByRole("button", { name: choice });
+async function download(page: Page, choice: string) {
+  // 2026-12-10: three separate download buttons in the title card.
+  const option = page.getByRole("button", { name: choice, exact: true });
   const pending = page.waitForEvent("download");
   await option.click();
   const file = await pending;
@@ -67,11 +67,9 @@ for (const demo of demos) {
       let referenceHtml: string | undefined;
       for (const reader of readers) {
         await page.getByRole("tab", { name: reader }).click();
-        // Step 8: one Download menu, in the bar.
-        for (const name of ["Download"]) {
-          const toggle = page.getByRole("button", { name, exact: true });
-          const html = await download(page, toggle, "Download report");
-          const json = await download(page, toggle, "Export JSON");
+        {
+          const html = await download(page, "Download HTML report");
+          const json = await download(page, "Export JSON");
           expect(JSON.parse(json)).toEqual(projection);
           if (referenceHtml) expect(html).toBe(referenceHtml);
           else referenceHtml = html;
@@ -111,10 +109,9 @@ for (const demo of demos) {
       await expect(page.locator("#report-heading")).toHaveText(demo.title);
       await page.locator("#ask-review .suggested-prompts button").first().click();
       await expect(page.locator("#ask-review .chat-message.user")).toHaveCount(1);
-      const toggle = page.getByRole("button", { name: "Download", exact: true });
       outputs.push({
-        html: await download(page, toggle, "Download report"),
-        json: await download(page, toggle, "Export JSON"),
+        html: await download(page, "Download HTML report"),
+        json: await download(page, "Export JSON"),
       });
     }
     const [before, after] = outputs;
@@ -136,25 +133,14 @@ for (const demo of demos) {
   });
 }
 
-test("the Download menu supports the keyboard and restores focus", async ({ page }) => {
+test("the download buttons are reachable by keyboard in order", async ({ page }) => {
   await page.goto(`${LIVE_URL}/?demo=breach-pattern`);
-  for (const name of ["Download"]) {
-    const toggle = page.getByRole("button", { name, exact: true });
-    await toggle.focus();
-    await page.keyboard.press("Enter");
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Tab");
-    await expect(
-      toggle.locator("..").getByRole("button", { name: "Download report" }),
-    ).toBeFocused();
-    await page.keyboard.press("Tab");
-    const json = toggle.locator("..").getByRole("button", { name: "Export JSON" });
-    await expect(json).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(toggle).toBeFocused();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(json).toBeHidden();
-  }
+  const html = page.getByRole("button", { name: "Download HTML report", exact: true });
+  await html.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Save as PDF", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Export JSON", exact: true })).toBeFocused();
 });
 
 for (const reader of readers) {
@@ -302,7 +288,8 @@ for (const theme of themes) {
     await prompts.first().click();
     await expect(chat.getByLabel("Citations").first()).toBeVisible();
     await expect(chat.getByLabel("Cited finding correction").first()).toBeVisible();
-    // The priority finding opened on load; its map waits behind "Show on map".
+    // Phones open on the list; open the priority finding, then its map.
+    await page.locator(".finding-list > li > button[aria-expanded=true]").click();
     await page.getByRole("button", { name: "Show on map", exact: true }).click();
     await expect(page.locator("[data-map-mark=attached]").first()).toBeVisible();
     expect(await findContrastFailures(page)).toEqual([]);

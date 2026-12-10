@@ -6106,3 +6106,165 @@ textarea::placeholder {
     display: none;
   }
 }
+
+/* Results first (option A, 2026-12-10) ----------------------------------- */
+
+/* Compact title card: small source line, the disclaimer folded away. */
+.review-page .report-summary .report-header {
+  gap: var(--redesign-space-2);
+  padding: var(--redesign-space-2) 20px;
+}
+
+.review-page .report-header h1 {
+  margin: 2px 0 4px;
+  font-size: var(--redesign-type-2xl);
+  line-height: 1.2;
+}
+
+.review-page .report-header > div > p,
+.review-page .demo-provenance p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--redesign-type-sm);
+}
+
+.review-page .demo-provenance {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.demo-about {
+  margin-top: 2px;
+  font-size: var(--redesign-type-sm);
+}
+
+.demo-about > summary {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.demo-about > p {
+  max-width: 62ch;
+  margin-top: 4px;
+}
+
+/* Three small download buttons instead of a menu. */
+.report-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.report-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 8px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font: 600 var(--redesign-type-sm) / 1.2 var(--redesign-font-sans);
+  cursor: pointer;
+}
+
+.report-download:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.report-download:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 680px) {
+  .review-page .report-header h1 {
+    font-size: var(--redesign-type-xl);
+  }
+
+  .report-downloads {
+    justify-content: flex-start;
+  }
+
+  .report-download {
+    min-height: 40px;
+  }
+}
+
+/* The verdict: one outlined line with the counts, 16px from the card above
+   and the reader switch below. */
+.review-page .report-summary:has(+ .review-verdict) {
+  margin-bottom: 0;
+}
+
+.review-page .review-verdict {
+  margin-top: calc(16px - var(--redesign-space-3));
+  padding: 12px 16px;
+  border: 2px solid var(--success);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--success-bg) 100%, var(--surface));
+}
+
+.review-page .review-verdict[data-serious] {
+  border-color: var(--critical);
+  background: color-mix(in srgb, var(--critical) 8%, var(--surface));
+}
+
+.review-verdict h2 {
+  margin: 0;
+  font-size: var(--redesign-type-lg);
+  line-height: 1.3;
+}
+
+.review-verdict-bar {
+  display: flex;
+  height: 8px;
+  margin: 8px 0 6px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.review-verdict-bar span {
+  flex-basis: 0;
+}
+
+.verdict-critical {
+  background: var(--critical);
+}
+
+.verdict-high {
+  background: color-mix(in srgb, var(--critical) 70%, var(--warning));
+}
+
+.verdict-medium {
+  background: var(--warning);
+}
+
+.verdict-low,
+.verdict-none {
+  background: var(--border-strong);
+}
+
+.review-verdict p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--redesign-type-sm);
+}
+
+@media print {
+  .report-downloads,
+  .demo-about > summary {
+    display: none;
+  }
+
+  .demo-about > p {
+    display: block;
+  }
+}

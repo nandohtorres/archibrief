@@ -87,7 +87,7 @@ test.describe("phone layout at 390px", () => {
     const sample = page.getByRole("link", { name: "See a demo review" }).first();
     expect((await sample.boundingBox())!.height).toBeGreaterThanOrEqual(24);
     await openReport(page);
-    for (const name of ["Download", "New review"]) {
+    for (const name of ["Download HTML report", "New review"]) {
       const box = await page.getByRole("button", { name, exact: true }).boundingBox();
       expect(box!.height, name).toBeGreaterThanOrEqual(24);
       expect(box!.width, name).toBeGreaterThanOrEqual(24);

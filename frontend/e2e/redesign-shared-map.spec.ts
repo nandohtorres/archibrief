@@ -99,6 +99,9 @@ for (const width of [1440, 390]) {
       await page.addInitScript((chosen) => localStorage.setItem("archibrief-theme", chosen), theme);
       await page.goto(bank);
       const location = page.getByRole("region", { name: "Location of this finding" });
+      // Phones open on the list (results first, 2026-12-10); open the priority finding.
+      if ((page.viewportSize()?.width ?? 1440) < 900)
+        await page.locator(".finding-list > li > button[aria-expanded=true]").click();
       const drawing = location.locator(".architecture-canvas");
 
       if (width === 390) {

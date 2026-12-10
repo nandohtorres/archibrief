@@ -53,7 +53,6 @@ import { ReportQuestions } from "./report-questions";
 import { FindingAssessmentLabels } from "./assessment-tag";
 import { assessmentFor } from "@/lib/assessment";
 import type { ReviewDockControls } from "./app-header";
-import { DownloadMenu } from "./download-menu";
 import { declarationScopeMessage, qualityMessage, scopeMessage } from "@/lib/analysis-quality";
 
 interface ReportWorkspaceProps {
@@ -111,7 +110,7 @@ export function ReportWorkspace({
   const [stakeholderNodeId, setStakeholderNodeId] = useState<string | null>(null);
   // Phones show one finding at a time with a way back to the list (option 1,
   // 2026-12-10). The review opens on its priority finding, as on desktop.
-  const [mobileDetail, setMobileDetail] = useState(true);
+  const [mobileDetail, setMobileDetail] = useState(Boolean(sharedFinding));
   const [selectedId, setSelectedId] = useState(
     sharedFinding ?? report.findings[0]?.record.finding_id ?? "",
   );
@@ -642,17 +641,79 @@ export function ReportWorkspace({
                       </a>{" "}
                       · {demo.license}
                     </p>
-                    <p className="demo-provenance-note">
-                      {demo.disclaimer} Every finding was checked by hand against the code.
-                      {reviewerNotes.size > 0
-                        ? ` ${reviewerNotes.size === 1 ? "One finding carries" : `${reviewerNotes.size} findings carry`} a reviewer note from that check.`
-                        : " The check found nothing to correct."}
-                    </p>
+                    {/* The full disclaimer folds away to keep the card short (2026-12-10). */}
+                    <details className="demo-about">
+                      <summary>About this demo</summary>
+                      <p className="demo-provenance-note">
+                        {demo.disclaimer} Every finding was checked by hand against the code.
+                        {reviewerNotes.size > 0
+                          ? ` ${reviewerNotes.size === 1 ? "One finding carries" : `${reviewerNotes.size} findings carry`} a reviewer note from that check.`
+                          : " The check found nothing to correct."}
+                      </p>
+                    </details>
                   </aside>
                 )}
               </div>
               <div className="report-header-actions">
-                <DownloadMenu onReport={downloadReport} onJson={exportLedger} />
+                <div className="report-downloads" role="group" aria-label="Download this review">
+                  <button
+                    className="report-download"
+                    type="button"
+                    aria-label="Download HTML report"
+                    onClick={downloadReport}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+                    </svg>
+                    HTML report
+                  </button>
+                  <button
+                    className="report-download"
+                    type="button"
+                    aria-label="Save as PDF"
+                    onClick={() => window.print()}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z" />
+                    </svg>
+                    PDF
+                  </button>
+                  <button
+                    className="report-download"
+                    type="button"
+                    aria-label="Export JSON"
+                    onClick={exportLedger}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M8 4H6a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-2" />
+                    </svg>
+                    JSON
+                  </button>
+                </div>
                 {source === "live" && canChange && getApiBaseUrl() && (
                   <button
                     className="button secondary"
@@ -671,6 +732,8 @@ export function ReportWorkspace({
               </p>
             )}
           </div>
+
+          <ReviewVerdict counts={filterCounts} />
 
           {/* One reader switch for both views, on its own above the findings
               (2026-12-10), so it keeps keyboard focus when the view changes. */}
@@ -985,6 +1048,16 @@ export function ReportWorkspace({
                   model={brief}
                   selectedFindingId={openBriefId}
                   onSelectFinding={(id) => {
+                    // In the phone list, tapping the already-selected card
+                    // reads it instead of closing it.
+                    if (
+                      id === null &&
+                      !mobileDetail &&
+                      window.matchMedia("(max-width: 899px)").matches
+                    ) {
+                      setMobileDetail(true);
+                      return;
+                    }
                     setSelectedBriefId(id);
                     if (id) setMobileDetail(true);
                   }}
@@ -1164,5 +1237,57 @@ function Metric({
       <strong className={emphasis ? "metric-emphasis" : ""}>{value}</strong>
       <p>{detail}</p>
     </div>
+  );
+}
+
+// The answer first (2026-12-10): what the review found, in one line, before
+// the reader switch and the findings. Never calls a review "safe".
+function ReviewVerdict({ counts }: { counts: Record<FindingFilter, number> }) {
+  const { all, critical, high, medium, low, none } = counts;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const serious = critical + high > 0;
+  const headline = critical
+    ? high
+      ? `${critical} critical and ${high} high-risk problems found.`
+      : `${plural(critical, "critical problem")} found.`
+    : high
+      ? `${plural(high, "high-risk problem")} found.`
+      : "Nothing serious found.";
+  const parts = [
+    plural(all, "finding"),
+    critical && `${critical} critical`,
+    high && `${high} high`,
+    medium && `${medium} medium`,
+    low && `${low} low`,
+    none && `${none} no action`,
+  ].filter(Boolean);
+  const segments = [
+    ["critical", critical],
+    ["high", high],
+    ["medium", medium],
+    ["low", low],
+    ["none", Math.max(0, all - critical - high - medium - low)],
+  ] as const;
+  return (
+    <section
+      className="review-verdict"
+      data-serious={serious ? "" : undefined}
+      aria-labelledby="review-verdict-heading"
+    >
+      <h2 id="review-verdict-heading">{headline}</h2>
+      {all > 0 && (
+        <div className="review-verdict-bar" aria-hidden="true">
+          {segments
+            .filter(([, n]) => n > 0)
+            .map(([key, n]) => (
+              <span key={key} className={`verdict-${key}`} style={{ flexGrow: n }} />
+            ))}
+        </div>
+      )}
+      <p>
+        {parts.join(" · ")}
+        {!serious && ". No critical or high-risk findings; that is not a safety guarantee."}
+      </p>
+    </section>
   );
 }
