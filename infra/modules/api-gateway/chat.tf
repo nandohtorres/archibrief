@@ -5,9 +5,9 @@
 # every caller unless chat_public_enabled is true, and each question is
 # bounded by the review's question limit and the daily chat budget.
 #
-# ask_question makes the one paid call (Bedrock Converse), so its role can
-# invoke only the chat models, the embedding model, the two chat
-# guardrails and the corpus index, and read only reports/ and parsed/.
+# ask_question can invoke only the chat models, the embedding model,
+# the input, context and grounding guardrails, and the corpus index.
+# It reads review context from the reports bucket.
 # No reserved concurrency: this account's Lambda limit is below the
 # 10-unreserved minimum (see step-functions-lambda's
 # lambda_reserved_concurrency); route throttling and the daily $ cap
@@ -76,13 +76,18 @@ data "aws_iam_policy_document" "ask_question_access" {
   }
   statement {
     effect    = "Allow"
+    actions   = ["bedrock:CountTokens"]
+    resources = [for arn in local.chat_model_resources : arn if strcontains(arn, ":foundation-model/")]
+  }
+  statement {
+    effect    = "Allow"
     actions   = ["bedrock:InvokeModel"]
     resources = ["arn:aws:bedrock:*::foundation-model/amazon.titan-embed-text-v2:0"]
   }
   statement {
     effect    = "Allow"
     actions   = ["bedrock:ApplyGuardrail"]
-    resources = [var.chat_guardrail_arn, var.chat_grounding_guardrail_arn]
+    resources = [var.chat_guardrail_arn, var.chat_grounding_guardrail_arn, "arn:aws:bedrock:*:${data.aws_caller_identity.current.account_id}:guardrail/${var.review_guardrail_id}"]
   }
   statement {
     effect    = "Allow"
@@ -150,6 +155,8 @@ locals {
       CHAT_MODEL_ID                    = var.chat_model_id
       CHAT_GUARDRAIL_ID                = var.chat_guardrail_id
       CHAT_GUARDRAIL_VERSION           = var.chat_guardrail_version
+      CHAT_CONTEXT_GUARDRAIL_ID        = var.review_guardrail_id
+      CHAT_CONTEXT_GUARDRAIL_VERSION   = var.review_guardrail_version
       CHAT_GROUNDING_GUARDRAIL_ID      = var.chat_grounding_check_enabled ? var.chat_grounding_guardrail_id : ""
       CHAT_GROUNDING_GUARDRAIL_VERSION = var.chat_grounding_guardrail_version
       VECTOR_BUCKET_NAME               = var.vector_bucket_name
