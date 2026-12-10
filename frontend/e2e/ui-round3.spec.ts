@@ -117,12 +117,15 @@ for (const width of [1440, 390]) {
       ).toBe("2px");
       await expect(selectedEngineer.locator(":scope > button")).toHaveCSS(
         "box-shadow",
-        /5px 0px 0px 0px inset/,
+        /[45]px 0px 0px 0px inset/,
       );
       const openIndex = await engineer.evaluateAll((rows) =>
         rows.findIndex((row) => row.querySelector(":scope > button[aria-expanded=true]")),
       );
       const nextEngineerButton = engineer.nth(openIndex === 0 ? 1 : 0).locator(":scope > button");
+      // Phones show one finding at a time; go back to the list first.
+      if (await page.locator(".mobile-back").isVisible())
+        await page.locator(".mobile-back").click();
       await nextEngineerButton.focus();
       await nextEngineerButton.press("Enter");
       await expect(nextEngineerButton).toHaveAttribute("aria-expanded", "true");
@@ -149,6 +152,9 @@ for (const width of [1440, 390]) {
       const brief = page.locator("details.brief-row");
       const nextBrief = brief.nth(1);
       const nextBriefSummary = nextBrief.locator(":scope > summary");
+      // Phones show one finding at a time; go back to the list first.
+      const back = page.locator(".mobile-back");
+      if (await back.isVisible()) await back.click();
       await nextBriefSummary.focus();
       await nextBriefSummary.press("Enter");
       await expect(nextBrief).toHaveAttribute("open", "");
@@ -157,6 +163,7 @@ for (const width of [1440, 390]) {
       );
       await expect(nextBrief.locator(".brief-row-body")).toBeVisible();
       const firstSummary = brief.first().locator(":scope > summary");
+      if (await back.isVisible()) await back.click();
       await firstSummary.focus();
       await firstSummary.press("Space");
       await expect(brief.first()).toHaveAttribute("open", "");

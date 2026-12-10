@@ -52,11 +52,11 @@ test("risk, action and partial quality stay independent of evidence type", async
   await expect(page.locator(".finding-list > li > button").first()).toContainText(
     "A critical risk classified as a fact",
   );
-  await page.getByRole("button", { name: "critical risk", exact: true }).click();
+  await page.getByRole("button", { name: /^Critical \d+$/ }).click();
   await expect(page.locator(".finding-list > li")).toHaveCount(1);
   await expect(page.locator("#finding-detail")).toContainText("Critical risk · model");
   await expect(page.locator("#finding-detail")).toContainText("Reported fact");
-  await page.getByRole("button", { name: "medium risk", exact: true }).click();
+  await page.getByRole("button", { name: /^Medium \d+$/ }).click();
   await expect(page.locator(".finding-list > li")).toHaveCount(1);
   await expect(page.locator("#finding-detail")).toContainText("Medium risk · rule");
 });

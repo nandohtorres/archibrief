@@ -164,6 +164,9 @@ for (const width of [1440, 390]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
       if (width === 390 && theme === "dark") {
+        // Phones show one finding at a time; go back to the list first.
+        if (await page.locator(".mobile-back").isVisible())
+          await page.locator(".mobile-back").click();
         await page
           .locator(".finding-list > li > button")
           .filter({ hasText: "does not require IMDSv2 tokens" })

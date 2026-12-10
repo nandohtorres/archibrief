@@ -155,14 +155,15 @@ test("each filter, search and sort updates both the visible findings and their c
   }
 
   for (const [label, expected] of [
-    ["All (6)", allByPriority],
-    ["Action proposed", ["Zeta", "Alpha", "Gamma", "Beta"]],
-    ["critical risk", ["Zeta"]],
-    ["high risk", ["Alpha"]],
-    ["medium risk", ["Gamma"]],
-    ["low risk", ["Beta"]],
-    ["No action proposed", ["Delta"]],
-    ["Unassessed", ["Epsilon"]],
+    // Each filter shows its count; empty filters are hidden (option 1, 2026-12-10).
+    ["All 6", allByPriority],
+    ["Action proposed 4", ["Zeta", "Alpha", "Gamma", "Beta"]],
+    ["Critical 1", ["Zeta"]],
+    ["High 1", ["Alpha"]],
+    ["Medium 1", ["Gamma"]],
+    ["Low 1", ["Beta"]],
+    ["No action 1", ["Delta"]],
+    ["Unassessed 1", ["Epsilon"]],
   ] as const) {
     const filter = filters.getByRole("button", { name: label, exact: true });
     await filter.click();
@@ -170,14 +171,14 @@ test("each filter, search and sort updates both the visible findings and their c
     await expectFindings([...expected]);
   }
 
-  await filters.getByRole("button", { name: "Action proposed", exact: true }).click();
+  await filters.getByRole("button", { name: "Action proposed 4", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Find findings" });
   await search.fill("ta finding");
   await expectFindings(["Zeta", "Beta"]);
   const sort = page.getByRole("combobox", { name: "Sort", exact: true });
   await sort.selectOption("confidence");
   await expectFindings(["Beta", "Zeta"]);
-  await filters.getByRole("button", { name: "All (6)", exact: true }).click();
+  await filters.getByRole("button", { name: "All 6", exact: true }).click();
   await search.fill("");
   await expectFindings(["Delta", "Beta", "Alpha", "Gamma", "Zeta", "Epsilon"]);
   await sort.selectOption("title");
