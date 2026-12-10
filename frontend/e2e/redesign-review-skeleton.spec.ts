@@ -13,9 +13,7 @@ test("the priority finding opens on load in each reader, with no summary block a
   // Round 2 removed the "What we found" block: the page goes straight to
   // the findings, headed by the reader switch.
   await expect(page.getByRole("heading", { name: "What we found" })).toHaveCount(0);
-  const reader = page
-    .locator(".findings-content .finding-section-heading .reader-switch-row")
-    .getByRole("tablist");
+  const reader = page.locator(".reader-switch-above").getByRole("tablist");
   await expect(reader).toBeVisible();
   // Step 8 removed "Open recommended first action": the evidence-ranked
   // priority finding is already open, and the page stays at the top.
@@ -90,9 +88,7 @@ test("an empty report opens no finding and retains the review context", async ({
     route.fulfill({ json: { ...fixtureReport, findings: [] } }),
   );
   await page.goto(bank);
-  await expect(
-    page.locator(".findings-content .finding-section-heading .reader-switch-row"),
-  ).toBeVisible();
+  await expect(page.locator(".reader-switch-above")).toBeVisible();
   await expect(page.locator("#finding-detail")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Workload context" })).toBeVisible();
   await expect(page.getByLabel("Analysis quality")).toBeVisible();

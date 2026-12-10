@@ -6029,3 +6029,80 @@ textarea::placeholder {
     padding: 0 12px 0 9px;
   }
 }
+
+/* Reader switch above the Findings card (2026-12-10): one centred block with
+   a short, equal gap above and below (16px on every screen). */
+.review-page .reader-switch-row.reader-switch-above {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: calc(16px - var(--redesign-space-3)) 0;
+}
+
+.review-page .report-summary:has(+ .reader-switch-above) {
+  margin-bottom: 0;
+}
+
+.reader-switch-above .reader-switch-label {
+  color: var(--text-muted);
+  font: 700 var(--redesign-type-xs) / 1.4 var(--redesign-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.review-page .reader-switch-above .report-view-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px;
+  width: auto;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.reader-switch-above .report-view-switch button {
+  min-height: 40px;
+  padding: 6px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--redesign-type-base);
+}
+
+.reader-switch-above .report-view-switch button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.reader-switch-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--redesign-type-sm);
+  text-align: center;
+}
+
+@media (max-width: 680px) {
+  .reader-switch-above .report-view-switch {
+    width: auto;
+    grid-template-columns: repeat(2, auto);
+  }
+
+  .reader-switch-above .report-view-switch button {
+    min-height: 44px;
+  }
+}
+
+/* The Findings card heading is just the title now. */
+.finding-section-heading {
+  display: flex;
+}
+
+@media print {
+  .review-page .reader-switch-above,
+  .review-page .reader-switch-above .report-view-switch {
+    display: none;
+  }
+}
