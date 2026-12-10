@@ -17,7 +17,7 @@ stamp is [archibrief.dev/build-info.json](https://archibrief.dev/build-info.json
 | Stakeholder Brief wording | PR #75 (2e2379d) | Broad IAM permission cards use a skeleton-key analogy. |
 | Findings-first redesign | PR #88 (60c9736) | Site and review page lead with the findings. One architecture graph per review; each finding's card shows a focused map of the resources it is attached to, with "Show all N resources". Engineer/Stakeholder reader switch, honest "Step N of 7" progress, shared design tokens. Frontend only; the review engine is unchanged ([ADR-0064](adr/0064-review-page-and-site-redesign.md)). |
 | Redesign round 2 | PR #89 (3f48acf) | Full-width top bar, one submit card, a "Read as" switch heading the findings; removed the "What we found" block and the Simple/Detailed toggle (engineer cards always show full detail). |
-| Frontend dependency update | PR #86 (548f837) | Minor and patch npm updates (Next.js 15.5.29, Playwright, Vitest and others). Frontend only; merged 2026-12-09, deployed by CD once its CI run is green. |
+| Frontend dependency update | PR #86 (548f837) | Minor and patch npm updates (Next.js 15.5.29, Playwright, Vitest and others). Frontend only; merged and deployed 2026-12-09 after green CI. Dependency updates #85 (GitHub Actions), #64 (soupsieve, dev only) and #59 (Terraform AWS provider) merged the same day; none changes runtime behaviour. |
 
 ## Measured accuracy
 
@@ -91,9 +91,10 @@ None of these is fixed on `master` as of 2026-12-09.
   Lambdas (`backend/lambdas/scan/handler.py`, `bounded=False`), so a very large
   result set could exceed the 6 MB synchronous Lambda payload. The
   50-declaration admission makes this unlikely, not impossible.
-- **Chat is not measured against a live model.** The paid chat trap and
-  quality evaluation has not run ([chat](chat.md), "Still open"); the safety
-  tests use canned model outputs. Chat alarms are off by default
+- **Chat is only partly measured and misses two gates.** A capped live run on
+  2026-12-09 (about $0.22, [evaluation](evaluation.md#chat-evaluation-partial-2026-12-09))
+  passed 9 of 10 trap cases (bar 0.95) and wrongly refused 1 of 8 benign
+  questions (bar 0.05). Seven trap classes were not run. Chat alarms are off by default
   (`chat_alarms_enabled = false`, `infra/environments/dev/variables.tf`).
 - **Verifier shelved.** See above. With it on, a failed or missing verifier
   call moves findings to Unable to verify instead of keeping them in the main
