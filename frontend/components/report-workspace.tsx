@@ -644,13 +644,6 @@ export function ReportWorkspace({
           </div>
 
           <div className="report-content findings-content">
-            {/* The reader switch sits at the top of the findings (round 2). */}
-            <div className="reader-switch-row">
-              <span className="reader-switch-label" aria-hidden="true">
-                Read as
-              </span>
-              {tabs}
-            </div>
             {view === "technical" ? (
               <div
                 id="technical-panel"
@@ -663,6 +656,12 @@ export function ReportWorkspace({
                   <h2 id="finding-list-heading" tabIndex={-1}>
                     Findings
                   </h2>
+                  <div className="reader-switch-row">
+                    <span className="reader-switch-label" aria-hidden="true">
+                      Read as
+                    </span>
+                    {tabs}
+                  </div>
                 </div>
                 <div className="finding-filters" aria-label="Filter findings">
                   {(
@@ -919,6 +918,14 @@ export function ReportWorkspace({
                   model={brief}
                   selectedFindingId={openBriefId}
                   onSelectFinding={setSelectedBriefId}
+                  headerAction={
+                    <div className="reader-switch-row">
+                      <span className="reader-switch-label" aria-hidden="true">
+                        Read as
+                      </span>
+                      {tabs}
+                    </div>
+                  }
                 />
               </div>
             )}

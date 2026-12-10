@@ -5377,3 +5377,61 @@ textarea::placeholder {
   margin-top: 0;
   padding-top: 0;
 }
+
+/* Round 4 (Fernando, 2026-12-10) ----------------------------------------- */
+
+/* "Findings" leads the card top-left; a compact reader switch sits on the
+   right of the same row (round 4). */
+.finding-section-heading {
+  justify-content: space-between;
+  gap: var(--redesign-space-2);
+}
+
+.finding-section-heading > .reader-switch-row {
+  margin: 0;
+  gap: var(--redesign-space-1);
+  align-items: center;
+}
+
+.finding-section-heading > .reader-switch-row .report-view-switch {
+  grid-template-columns: repeat(2, auto);
+  gap: 2px;
+  padding: 2px;
+}
+
+.finding-section-heading > .reader-switch-row .report-view-switch button {
+  min-height: 32px;
+  padding: 4px var(--redesign-space-2);
+  font-size: var(--redesign-type-sm);
+}
+
+@media (max-width: 680px) {
+  .finding-section-heading > .reader-switch-row .report-view-switch button {
+    min-height: 44px;
+  }
+}
+
+/* The open finding's frame is drawn above its contents, so the engineer
+   detail panel can't paint over it. */
+@media screen {
+  .review-page .finding-list > li:has(> button[aria-expanded="true"]),
+  .review-page .brief-row[open] {
+    position: relative;
+    outline: 0;
+  }
+
+  .review-page .finding-list > li:has(> button[aria-expanded="true"])::after,
+  .review-page .brief-row[open]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-m);
+    pointer-events: none;
+  }
+}
+
+.reader-switch-label {
+  white-space: nowrap;
+}

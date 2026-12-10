@@ -92,7 +92,7 @@ for (const width of [1440, 390]) {
       await expect(header.getByRole("complementary", { name: "About this demo" })).toContainText(
         "Every finding was checked by hand",
       );
-      const switcher = page.locator(".findings-content > .reader-switch-row");
+      const switcher = page.locator(".findings-content .finding-section-heading .reader-switch-row");
       await expect(switcher).toHaveCSS("padding-top", "24px");
       const row = (await switcher.boundingBox())!;
       const label = (await switcher.locator(".reader-switch-label").boundingBox())!;
