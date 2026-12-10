@@ -1,54 +1,75 @@
 # ArchiBrief: current status
 
-Updated 2026-12-09. The live frontend is the findings-first redesign (PR #88,
-60c9736, plus round-2 polish in PR #89, 3f48acf), deployed by CD after green CI.
-The backend is unchanged since 2026-11-16 (2e2379d, PR #75). The public build
-stamp is [archibrief.dev/build-info.json](https://archibrief.dev/build-info.json).
+Updated 2026-12-10. The live frontend is 4d67d1e (PR #102), deployed by CD after
+green CI. The live backend was applied from eee7d97 (PR #99, with #100's
+submission retries) on 2026-12-10, and a fresh plan afterwards showed no
+changes. The public build stamp is
+[archibrief.dev/build-info.json](https://archibrief.dev/build-info.json).
 
 ## What is live
 
-| Part | Release | Notes |
-| --- | --- | --- |
-| Stakeholder Brief | PR #67 (8c90443) | Severity-first cards: Risk, Work proposed, Helps prevent, Still exposed. Commitment tiers (Light, Moderate, Major, Needs scoping), not dollar estimates. |
-| First accuracy repairs | PR #68 (613ab0c) | Resource-relationship facts for the rule engine and model, plus checks that drop known unsafe fix advice (for example, a dead-letter queue on a synchronously invoked Lambda). |
-| Five deterministic rules | PR #69 (9483635), `rule_engine@2026-11-16a` | API Gateway routes with no authorization (health paths exempt), unconditional public SQS/SNS publishing, AWS-managed AdministratorAccess attachments, CloudFront `allow-all` viewer protocol, literal database passwords (the value is never shown). Each has a Stakeholder Brief card. |
-| Review-size and cost admission | PR #71 (0780ce6) | Token counts and cost checks before paid screening, retrieval and generation. A submission with more than 50 resource declarations is refused before any model call ([ADR-0061](adr/0061-small-workload-accuracy-pilot.md)). |
-| Every checked claim stays visible | PR #72 (22ccab9) | Each check sorts claims into the main findings, **Disproved** (with the contradicting fact or passage) or **Unable to verify** (with the reason). Nothing is deleted; a fix that fails a safety check is withheld. If token counting is unavailable, the review falls back to a labeled rules-only report. One Download menu (HTML or JSON report). |
-| Stakeholder Brief wording | PR #75 (2e2379d) | Broad IAM permission cards use a skeleton-key analogy. |
-| Findings-first redesign | PR #88 (60c9736) | Site and review page lead with the findings. One architecture graph per review; each finding's card shows a focused map of the resources it is attached to, with "Show all N resources". Engineer/Stakeholder reader switch, honest "Step N of 7" progress, shared design tokens. Frontend only; the review engine is unchanged ([ADR-0064](adr/0064-review-page-and-site-redesign.md)). |
-| Redesign round 2 | PR #89 (3f48acf) | Full-width top bar, one submit card, a "Read as" switch heading the findings; removed the "What we found" block and the Simple/Detailed toggle (engineer cards always show full detail). |
-| Frontend dependency update | PR #86 (548f837) | Minor and patch npm updates (Next.js 15.5.29, Playwright, Vitest and others). Frontend only; merged and deployed 2026-12-09 after green CI. Dependency updates #85 (GitHub Actions), #64 (soupsieve, dev only) and #59 (Terraform AWS provider) merged the same day; none changes runtime behaviour. |
+| Part                                         | Release                                     | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stakeholder Brief                            | PR #67 (8c90443)                            | Severity-first cards: Risk, Work proposed, Helps prevent, Still exposed. Commitment tiers (Light, Moderate, Major, Needs scoping), not dollar estimates.                                                                                                                                                                                                                                                                                                                                      |
+| First accuracy repairs                       | PR #68 (613ab0c)                            | Resource-relationship facts for the rule engine and model, plus checks that drop known unsafe fix advice (for example, a dead-letter queue on a synchronously invoked Lambda).                                                                                                                                                                                                                                                                                                                |
+| Five deterministic rules                     | PR #69 (9483635), `rule_engine@2026-11-16a` | API Gateway routes with no authorization (health paths exempt), unconditional public SQS/SNS publishing, AWS-managed AdministratorAccess attachments, CloudFront `allow-all` viewer protocol, literal database passwords (the value is never shown). Each has a Stakeholder Brief card.                                                                                                                                                                                                       |
+| Review-size and cost admission               | PR #71 (0780ce6)                            | Token counts and cost checks before paid screening, retrieval and generation. A submission with more than 50 resource declarations is refused before any model call ([ADR-0061](adr/0061-small-workload-accuracy-pilot.md)).                                                                                                                                                                                                                                                                  |
+| Every checked claim stays visible            | PR #72 (22ccab9)                            | Each check sorts claims into the main findings, **Disproved** (with the contradicting fact or passage) or **Unable to verify** (with the reason). Nothing is deleted; a fix that fails a safety check is withheld. If token counting is unavailable, the review falls back to a labeled rules-only report. One Download menu (HTML or JSON report).                                                                                                                                           |
+| Stakeholder Brief wording                    | PR #75 (2e2379d)                            | Broad IAM permission cards use a skeleton-key analogy.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Findings-first redesign                      | PR #88 (60c9736)                            | Site and review page lead with the findings. One architecture graph per review; each finding's card shows a focused map of the resources it is attached to, with "Show all N resources". Engineer/Stakeholder reader switch, honest "Step N of 7" progress, shared design tokens. Frontend only; the review engine is unchanged ([ADR-0064](adr/0064-review-page-and-site-redesign.md)).                                                                                                      |
+| Redesign round 2                             | PR #89 (3f48acf)                            | Full-width top bar, one submit card, a "Read as" switch heading the findings; removed the "What we found" block and the Simple/Detailed toggle (engineer cards always show full detail).                                                                                                                                                                                                                                                                                                      |
+| Safer submissions and stated limits          | PR #94 (5281df7), PR #100 (511a881)         | A refused or expired submit reserves a fresh upload instead of reusing a stale one; the 50-resource, file-size and brief limits are shown before upload and checked in the browser; readable error messages. Several tabs submitting at once retry short database conflicts instead of bouncing back to the form. Scanner output is capped at 200 results and 256 KiB, most severe first, with the number left out stated.                                                                    |
+| Fail-closed cost limits and prompt screening | PR #95 (ae0a5cd), PR #97 (770ced5)          | Every paid step is refused before it starts if it could reach or pass a cap (per review, per visitor, site daily and monthly, chat), including across UTC midnight; a refund that can't be applied keeps the reservation. The submitted Terraform summary is screened for prompt attacks before the model reads it; a block gives a labeled rules-only report. #97 raised the per-review reserve to $0.45 and let the runtime read its spending counters, after #95 had refused live reviews. |
+| Keep proven detections                       | PR #99 (eee7d97)                            | When a finding is backed by an explicit Terraform setting (Object Lock, EBS shrink, Lambda URL auth) but its proposed fix fails the safety check, the finding stays in the main list and only the fix is withheld.                                                                                                                                                                                                                                                                            |
+| Review page rounds 3 and 4                   | PR #96 (1d75d62), PR #98 (da35fcc)          | Compact demo picker, one two-reader section, the review steps explained against the backend, an outlined selected finding, a highlighted Unable to verify section with an empty state, "Findings" heading with a compact reader switch, two chat starter questions and the model named.                                                                                                                                                                                                       |
+| One findings layout for both readers         | PR #101 (e32ddfa), PR #102 (4d67d1e)        | On wide screens both readers show a fixed-height card: a scrolling list on the left and the open finding on the right, with a capped location map that links to the full architecture map. Engineer filters are one row of counted pills. On phones both readers show one finding at a time with a way back to the list.                                                                                                                                                                      |
+| Frontend dependency update                   | PR #86 (548f837)                            | Minor and patch npm updates (Next.js 15.5.29, Playwright, Vitest and others). Frontend only; merged and deployed 2026-12-09 after green CI. Dependency updates #85 (GitHub Actions), #64 (soupsieve, dev only) and #59 (Terraform AWS provider) merged the same day; none changes runtime behaviour.                                                                                                                                                                                          |
 
 ## Measured accuracy
 
-R1 measured PR #68 on eight reviews: five development cases and three held-out
-cases whose answer keys were not seen while building. Development and held-out
-results are separate cohorts and are not pooled.
+Two scored rounds on the same eight slots: five development cases and three
+held-out cases whose answer keys were not seen while building. Development and
+held-out results are separate cohorts and are not pooled.
 
-| Measure | Earlier result | R1 |
-| --- | --- | --- |
-| Development Critical/High caught | 31/31 (P1 baseline) | 28/31 |
-| Development all-severity recall | 97.5% | 82.5% (33/40) |
-| Development false claims per review | 5.2 | 3.2 |
-| Development unsafe fixes per review | 1.0 | 0 |
-| Held-out Critical/High caught | 10/12 (R0) | 8/12 |
-| Held-out false claims per review | 2.0 | 1.67 |
-| Held-out unsafe fixes per review | 0 | 0 |
+| Measure                             | Earlier result      | R1 (2026-11-16) | R2 (2026-12-10)     |
+| ----------------------------------- | ------------------- | --------------- | ------------------- |
+| Development Critical/High caught    | 31/31 (P1 baseline) | 28/31           | 29/31               |
+| Development all-severity recall     | 97.5%               | 82.5% (33/40)   | 87.5% (35/40)       |
+| Development false claims per review | 5.2                 | 3.2             | 2.6                 |
+| Development unsafe fixes per review | 1.0                 | 0               | 0                   |
+| Held-out Critical/High caught       | 10/12 (R0)          | 8/12            | 12/12               |
+| Held-out all-severity recall        | 13/15 (R0)          | 11/15           | 15/15               |
+| Held-out false claims per review    | 2.0                 | 1.67            | 1.67                |
+| Held-out unsafe fixes per review    | 0                   | 0               | 0.33 (1 borderline) |
 
-R1 ran eight reviews with none failing, at $0.96 total model cost (model calls
-only, not the full AWS bill).
+R1 measured PR #68 and ran eight reviews with none failing, at $0.96 total
+model cost (model calls only). Wrong claims and unsafe fixes went down and
+recall went down; the held-out issues R1 lost had been caught only by the
+model, never by a rule, which is why PR #69 added narrow rules for explicit
+settings.
 
-Wrong claims and unsafe fixes went down; recall also went down. Most of the
-development loss came from one review where the model returned a single finding.
-The held-out issues that were lost had been caught only by the model, never by a
-rule, while every rule-covered held-out issue was caught in both rounds. That is
-why PR #69 added narrow rules for explicit settings.
+R2 re-ran the same eight slots on the live build with the verifier off. Two
+development slots (T3a, T1-full-a) ran on 770ced5 and the other six on eee7d97;
+the only backend differences are PR #99 (which did not trigger in any R2 run)
+and PR #100 (submission retries). Each slot is one run, and the judge is the
+same model family as the reviewer.
 
-R1 (2026-11-16) is the last scored round. The five rules (#69), the no-delete
-rule (#72) and the verifier have not been measured against the answer keys;
-they have unit and browser tests only. The missing proof is an R2 paired run of
-the current build on the development and held-out cases, with a same-day
-control. It has not been run.
+What it shows:
+
+- **Development improved a little.** Two more Critical/High issues caught than
+  R1 and fewer false claims, still with no unsafe fixes, but recall is still
+  below the P1 baseline of 31/31. Four development issues were detected and
+  then moved to Unable to verify (three failed the quote check, one the
+  fix-safety check); counting them would give 31/31.
+- **Held-out caught everything, but that is not proof of generalisation.**
+  Every extra held-out catch came from the PR #69 rules, which were written
+  after R0 and R1 showed those exact misses. A fresh held-out set is needed to
+  measure new Terraform.
+- **Wrong claims remain.** Overconfident statements still appear in every
+  development review, and one held-out fix (restricting an SNS publish
+  permission in a way that would block direct SMS) is a borderline unsafe fix.
+- **Top loss cause:** correct model detections moved to Unable to verify
+  because the quoted AWS sentence did not match the retrieved passage.
 
 ## Built but switched off
 
@@ -73,35 +94,27 @@ unsafe fixes kept and cost within the per-review budget.
 
 ## Known open issues
 
-None of these is fixed on `master` as of 2026-12-09.
+As of 2026-12-10 on `master`. The retry, stated-limit and scanner-cap issues
+listed on 2026-12-09 were fixed by PR #94 and PR #100.
 
-- **Retry after a daily-limit refusal fails.** The form keeps the earlier
-  upload reservation, and once its 15-minute lease has passed the submit
-  returns 410 `upload_expired` ("This upload reservation expired"). A reload
-  clears it. Evidence: `frontend/components/archibrief-app.tsx` (pending
-  submission, around lines 262-300) and
-  `backend/lambdas/submit_review/handler.py` lines 97-98.
-- **Some limits are found only after an upload is spent.** The 50-declaration
-  limit (`backend/shared/review_limits.py` line 9) is not stated before
-  submitting, and a brief over 4,000 characters
-  (`backend/lambdas/submit_review/handler.py` line 62) has no browser limit, so
-  both fail after the upload. Oversize files and long briefs show a raw error
-  code.
-- **Scanner output is not hard-capped.** Scan results pass inline between
-  Lambdas (`backend/lambdas/scan/handler.py`, `bounded=False`), so a very large
-  result set could exceed the 6 MB synchronous Lambda payload. The
-  50-declaration admission makes this unlikely, not impossible.
+- **Correct model findings can land in Unable to verify.** The most common
+  cause in R2 is a quote that does not match the retrieved AWS passage exactly
+  (`quote_not_in_chunk`); a rejected fix (`unsupported_remediation`) can also
+  hold back a correct detection when the setting is not one of the three PR #99
+  covers. The finding stays visible in Unable to verify, but it does not count
+  as caught.
 - **Chat is only partly measured and misses two gates.** A capped live run on
   2026-12-09 (about $0.22, [evaluation](evaluation.md#chat-evaluation-partial-2026-12-09))
   passed 9 of 10 trap cases (bar 0.95) and wrongly refused 1 of 8 benign
-  questions (bar 0.05). Seven trap classes were not run. Chat alarms are off by default
-  (`chat_alarms_enabled = false`, `infra/environments/dev/variables.tf`).
+  questions (bar 0.05). Seven trap classes were not run, and the saved results
+  don't record which filter refused the benign question. Chat alarms are off by
+  default (`chat_alarms_enabled = false`, `infra/environments/dev/variables.tf`).
 - **Verifier shelved.** See above. With it on, a failed or missing verifier
   call moves findings to Unable to verify instead of keeping them in the main
   list ([unverified findings](unverified-findings.md#additional-verification)).
-  Separately, the pre-run cost envelope prices the first model call at 12,288
-  output tokens; with the verifier on, that call is capped at 8,192, so the
-  envelope should use the lower number (found by the #74 logs).
+- **Pipeline steps don't all log the review ID**, and the deploy role can't read
+  Step Functions history, so tracing a stalled review takes reasoning from
+  missing log lines.
 
 ## Further reading
 
