@@ -5914,3 +5914,28 @@ textarea::placeholder {
     margin: 0;
   }
 }
+
+/* Homepage hero (2026-12-10): 16px less top padding centres the kicker in the
+   first row of the 32px grid instead of on a grid line. */
+.landing-hero {
+  padding-block-start: 8px;
+}
+
+/* A more compact New review pill on the home and submit pages. Review pages
+   keep their round phone button. */
+.redesign-site-header:not(.review-dock) .header-new-review {
+  height: 32px;
+  min-height: 32px;
+  padding-inline: 12px;
+  font-size: var(--redesign-type-sm);
+}
+
+@media (max-width: 680px) {
+  .redesign-site-header:not(.review-dock) .header-new-review {
+    height: 44px;
+    min-height: 44px;
+    padding: 6px 4px;
+    border-color: transparent;
+    background-clip: content-box;
+  }
+}
