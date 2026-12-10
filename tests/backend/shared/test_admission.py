@@ -1,15 +1,24 @@
-import time
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import boto3
 import pytest
 from moto import mock_aws
 
+from backend.shared import admission
 from backend.shared.admission import (
     AdmissionDenied,
     release_operation,
     reserve_operation,
 )
 from backend.shared.clients import DynamoDBClient
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    clock = SimpleNamespace(now=datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC).timestamp())
+    monkeypatch.setattr(admission, "time", SimpleNamespace(time=lambda: clock.now))
+    return clock
 
 
 @pytest.fixture
@@ -29,7 +38,9 @@ def counters(monkeypatch):
 
 
 def _review(name="r1", visitor="v1"):
-    return {"reviewId": name, "visitorKey": visitor, "ttl": int(time.time()) + 3600}
+    now = admission.time.time()
+    return {"reviewId": name, "visitorKey": visitor, "ttl": int(now) + 3600,
+            "createdAt": datetime.fromtimestamp(now, UTC).isoformat()}
 
 
 def test_replay_does_not_spend_again_and_changed_payload_conflicts(counters):
@@ -85,8 +96,9 @@ def test_zero_limits_and_expired_reviews_fail_before_any_reservation(
     assert counters.scan()["Items"] == []
 
 
-def test_release_gives_the_reservation_back_once_and_keeps_the_claim(counters):
+def test_release_gives_the_reservation_back_once_and_keeps_the_claim(counters, clock):
     reserve_operation(_review(), "initial", {"input": "a"}, 400000)
+    clock.now += 1
     assert release_operation("r1", "initial")
     assert not release_operation("r1", "initial")
     for row in counters.scan()["Items"]:
@@ -94,7 +106,8 @@ def test_release_gives_the_reservation_back_once_and_keeps_the_claim(counters):
             assert row["spent"] == 0
             assert row["requests"] == 0
     # The claim stays, so the same operation is never dispatched as new.
-    assert not reserve_operation(_review(), "initial", {"input": "a"}, 400000)
+    with pytest.raises(AdmissionDenied, match="operation_released"):
+        reserve_operation(_review(), "initial", {"input": "a"}, 400000)
     assert not release_operation("r1", "missing")
 
 
@@ -116,7 +129,9 @@ def test_release_leaves_the_claim_unreleased_if_a_counter_expired(counters):
         for row in counters.scan()["Items"]
         if row["counterKey"].startswith("paid#global")
     )
-    counters.delete_item(Key={"counterKey": expired})
+    counters.update_item(Key={"counterKey": expired}, UpdateExpression="SET #ttl = :ttl",
+                         ExpressionAttributeNames={"#ttl": "ttl"},
+                         ExpressionAttributeValues={":ttl": int(admission.time.time())})
     assert not release_operation("r1", "initial")
     claim = counters.get_item(Key={"counterKey": "operation#r1#initial"})["Item"]
     assert "released" not in claim
@@ -133,18 +148,43 @@ def test_monthly_ceiling_refuses_paid_work_once_the_month_is_spent(
 ):
     monkeypatch.setenv("PAID_MONTHLY_BUDGET_MICRO_USD", "800000")
     reserve_operation(_review(), "initial", {}, 400000)
-    reserve_operation(_review("r2", "v2"), "initial", {}, 400000)
+    reserve_operation(_review("r2", "v2"), "initial", {}, 399999)
     # Day, visitor and review allowances all have room; only the month is full.
     with pytest.raises(AdmissionDenied, match="paid_limit_reached"):
         reserve_operation(_review("r3", "v3"), "initial", {}, 400000)
-    month = time.strftime("%Y%m", time.gmtime())
+    month = admission.budget_day(admission.time.time())[:6]
     row = counters.get_item(Key={"counterKey": f"paid#month#{month}"})["Item"]
-    assert row["spent"] == 800000
+    assert row["spent"] == 799999
 
 
 def test_release_gives_the_month_its_reservation_back(counters):
     reserve_operation(_review(), "initial", {}, 400000)
     assert release_operation("r1", "initial")
-    month = time.strftime("%Y%m", time.gmtime())
+    month = admission.budget_day(admission.time.time())[:6]
     row = counters.get_item(Key={"counterKey": f"paid#month#{month}"})["Item"]
     assert row["spent"] == 0
+
+
+@pytest.mark.parametrize("scope", ["MONTHLY", "DAILY", "VISITOR", "REVIEW"])
+@pytest.mark.parametrize("extra", [0, 1])
+def test_each_scope_refuses_at_or_above_cap(counters, monkeypatch, scope, extra):
+    monkeypatch.setenv(f"PAID_{scope}_BUDGET_MICRO_USD", "100")
+    review = _review()
+    assert reserve_operation(review, "initial", {}, 60)
+    with pytest.raises(AdmissionDenied, match="paid_limit_reached"):
+        reserve_operation(review, "deeper:one", {}, 40 + extra)
+    assert reserve_operation(review, "deeper:one", {}, 39)
+
+
+def test_post_midnight_replay_and_new_dispatch_stay_in_original_day(counters, clock):
+    review = _review()
+    assert reserve_operation(review, "initial", {}, 40)
+    clock.now += 1
+    assert not reserve_operation(review, "initial", {}, 40)
+    assert reserve_operation(review, "deeper:one", {}, 10)
+    assert counters.get_item(Key={"counterKey": "paid#global#20261231"})["Item"]["spent"] == 50
+    assert counters.get_item(Key={"counterKey": "paid#month#202612"})["Item"]["spent"] == 50
+    assert not any("202701" in row["counterKey"] for row in counters.scan()["Items"])
+    clock.now += 172800
+    with pytest.raises(AdmissionDenied):
+        reserve_operation({**review, "ttl": int(clock.now) + 3600}, "deeper:two", {}, 10)

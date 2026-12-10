@@ -19,7 +19,13 @@ from botocore.exceptions import ReadTimeoutError
 
 from backend.agent.nodes.retrieve import vector_search
 from backend.chat.context import ReviewContext
-from backend.chat.pricing import GROUNDING_MICRO_USD_PER_UNIT, model_cost_micro_usd, text_units
+from backend.chat.pricing import (
+    CHAT_GROUNDING_RESERVE,
+    CHAT_RETRIEVAL_RESERVE,
+    GROUNDING_MICRO_USD_PER_UNIT,
+    model_cost_micro_usd,
+    text_units,
+)
 from backend.chat.prompt import (
     ANSWER_SCHEMA,
     MAX_OUTPUT_TOKENS,
@@ -29,13 +35,15 @@ from backend.chat.prompt import (
     build_turn_text,
     history_for_prompt,
 )
-from backend.chat.verify import VerifiedAnswer, verify_answer
+from backend.chat.verify import VerifiedAnswer, refusal, verify_answer
 from backend.shared.clients import (
     BedrockEmbeddingClient,
     BedrockReasoningClient,
     GuardrailsClient,
     S3VectorsClient,
+    UnexpectedStopReason,
 )
+from backend.shared.screening_budget import prompt_attack_cost
 
 RETRIEVED_CHUNKS = 3
 GROUNDING_SOURCE_CHARS = 20000
@@ -69,6 +77,8 @@ class ChatClients:
     # The contextual-grounding guardrail; None turns the check off.
     grounding: GuardrailsClient | None = None
     make_reasoning: Callable[[float], BedrockReasoningClient] | None = None
+    context_guardrail: tuple[str, str] | None = None
+    model_input_token_limit: int | None = None
 
 
 @dataclass
@@ -126,17 +136,39 @@ def answer_question(
         reasoning = clients.reasoning
     else:
         raise ValueError("ChatClients needs reasoning, or make_reasoning and a deadline")
-    raw, usage = reasoning.converse_tool_cached(
-        system_prompt=build_system_prompt(canary),
-        cached_user_text=ctx.cached_text(),
-        user_text=build_turn_text(question, history_for_prompt(history), chunks, focus_alias),
-        max_tokens=MAX_OUTPUT_TOKENS,
-        tool_name=TOOL_NAME,
-        tool_description=TOOL_DESCRIPTION,
-        input_schema=ANSWER_SCHEMA,
-    )
-    verified = verify_answer(raw, ctx, {c["ref"]: c for c in chunks}, canary)
+    cached = ctx.cached_text()
+    options = {}
+    if clients.context_guardrail:
+        options["context_guardrail"] = clients.context_guardrail
+    if clients.model_input_token_limit is not None:
+        options["model_input_token_limit"] = clients.model_input_token_limit
+    try:
+        raw, usage = reasoning.converse_tool_cached(
+            system_prompt=build_system_prompt(canary),
+            cached_user_text=cached,
+            user_text=build_turn_text(question, history_for_prompt(history), chunks, focus_alias),
+            max_tokens=MAX_OUTPUT_TOKENS,
+            tool_name=TOOL_NAME,
+            tool_description=TOOL_DESCRIPTION,
+            input_schema=ANSWER_SCHEMA,
+            **options,
+        )
+        verified = verify_answer(raw, ctx, {c["ref"]: c for c in chunks}, canary)
+    except UnexpectedStopReason as exc:
+        if not clients.context_guardrail or exc.stop_reason != "guardrail_intervened":
+            raise
+        return AnswerResult(
+            answer=refusal("blocked"),
+            usage={},
+            cost_micro_usd=prompt_attack_cost(cached) + CHAT_RETRIEVAL_RESERVE,
+            retrieved_chunks=len(chunks),
+            latency_ms=int((time.monotonic() - started) * 1000),
+        )
     cost = model_cost_micro_usd(reasoning.model_id, usage)
+    if clients.context_guardrail:
+        cost += prompt_attack_cost(cached)
+    if clients.embedding is not None and clients.vectors is not None:
+        cost += CHAT_RETRIEVAL_RESERVE
 
     grounding: dict[str, float] = {}
     time_left = deadline is None or deadline - time.monotonic() >= GROUNDING_WORST_SECONDS
@@ -149,13 +181,17 @@ def answer_question(
         source = "\n\n".join(verified.cited_text)[:GROUNDING_SOURCE_CHARS]
         answer_text = "\n\n".join(p["text"] for p in verified.paragraphs)
         # Even a timed-out check may be billed; retain its estimate.
-        cost += GROUNDING_MICRO_USD_PER_UNIT * text_units(
-            len(source) + len(question) + len(answer_text)
+        grounding_cost = GROUNDING_MICRO_USD_PER_UNIT * text_units(
+            len(source.encode("utf-8"))
+            + len(question.encode("utf-8"))
+            + len(answer_text.encode("utf-8"))
         )
-        try:
-            grounding = clients.grounding.grounding_scores(source, question[:1000], answer_text)
-        except Exception:  # noqa: BLE001 - detect-only; never blocks an answer
-            grounding = {}
+        if grounding_cost < CHAT_GROUNDING_RESERVE:
+            cost += grounding_cost
+            try:
+                grounding = clients.grounding.grounding_scores(source, question[:1000], answer_text)
+            except Exception:  # noqa: BLE001 - detect-only; never blocks an answer
+                grounding = {}
 
     return AnswerResult(
         answer=verified,

@@ -13,6 +13,8 @@ which is why the arithmetic below has no scale factor.
 
 from __future__ import annotations
 
+import math
+
 REGIONAL_MARKUP = 1.10
 
 # (input, cache write, cache read, output) $/M tokens, matched by substring.
@@ -21,8 +23,7 @@ _PRICES: list[tuple[str, tuple[float, float, float, float]]] = [
     ("claude-sonnet-4-6", (3.00, 3.75, 0.30, 15.00)),
     ("claude-sonnet-5", (2.00, 2.50, 0.20, 10.00)),
 ]
-# Unknown models are priced as the most expensive listed one, so a model
-# switch can't make the cap more generous by accident.
+# Legacy reporting can estimate an unknown model at the highest listed rate.
 _FALLBACK = max((p for _, p in _PRICES), key=lambda p: p[3])
 
 # Bedrock Guardrails: $0.15 per 1,000 text units for content filters and
@@ -31,12 +32,23 @@ _FALLBACK = max((p for _, p in _PRICES), key=lambda p: p[3])
 GUARDRAIL_INPUT_MICRO_USD_PER_UNIT = 300  # prompt-attack filter + denied topics
 GROUNDING_MICRO_USD_PER_UNIT = 100
 CHARS_PER_TOKEN_WORST_CASE = 3
+# Reserve prompt retrieval separately from inference. The optional
+# grounding call also has its own ceiling within this allowance.
+CHAT_RETRIEVAL_RESERVE = 1000
+CHAT_GROUNDING_RESERVE = 5000
 
 
-def _prices(model_id: str) -> tuple[float, float, float, float]:
+def chat_generation_bound(model_id: str, input_tokens: int, output_tokens: int) -> int:
+    _, write_price, _, output_price = _prices(model_id, require_known=True)
+    return math.ceil((input_tokens * write_price + output_tokens * output_price) * REGIONAL_MARKUP)
+
+
+def _prices(model_id: str, *, require_known: bool = False) -> tuple[float, float, float, float]:
     for name, prices in _PRICES:
         if name in model_id:
             return prices
+    if require_known:
+        raise ValueError("chat model has no reservation rate")
     return _FALLBACK
 
 

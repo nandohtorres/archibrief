@@ -458,6 +458,9 @@ class BedrockReasoningClient:
         tool_name: str,
         tool_description: str,
         input_schema: dict[str, Any],
+        *,
+        context_guardrail: tuple[str, str] | None = None,
+        model_input_token_limit: int | None = None,
     ) -> tuple[Any, dict[str, int]]:
         """converse_structured for the chat (ADR-0050): the same forced,
         strict tool call, plus prompt caching and token usage.
@@ -473,21 +476,28 @@ class BedrockReasoningClient:
         outputTokens, cacheReadInputTokens and cacheWriteInputTokens
         (0 when absent).
         """
-        response = self._client.converse(
-            modelId=self.model_id,
-            system=[{"text": system_prompt}, {"cachePoint": {"type": "default"}}],
-            messages=[
+        cached = {"text": cached_user_text}
+        if context_guardrail:
+            cached = {
+                "guardContent": {
+                    "text": {"text": cached_user_text, "qualifiers": ["guard_content"]}
+                }
+            }
+        request = {
+            "modelId": self.model_id,
+            "system": [{"text": system_prompt}, {"cachePoint": {"type": "default"}}],
+            "messages": [
                 {
                     "role": "user",
                     "content": [
-                        {"text": cached_user_text},
+                        cached,
                         {"cachePoint": {"type": "default"}},
                         {"text": user_text},
                     ],
                 }
             ],
-            inferenceConfig={"maxTokens": max_tokens, "temperature": 0},
-            toolConfig={
+            "inferenceConfig": {"maxTokens": max_tokens, "temperature": 0},
+            "toolConfig": {
                 "tools": [
                     {
                         "toolSpec": {
@@ -500,7 +510,24 @@ class BedrockReasoningClient:
                 ],
                 "toolChoice": {"tool": {"name": tool_name}},
             },
-        )
+        }
+        if context_guardrail:
+            guardrail_id, version = context_guardrail
+            request["guardrailConfig"] = {
+                "guardrailIdentifier": guardrail_id,
+                "guardrailVersion": version,
+            }
+        if model_input_token_limit is not None:
+            from backend.shared.model_request_budget import (
+                RequestBudgetExceeded,
+                count_input_tokens,
+            )
+
+            foundation = self.model_id.removeprefix("us.").removeprefix("global.")
+            tokens = count_input_tokens(self._client, request, foundation_model_id=foundation)
+            if tokens > model_input_token_limit:
+                raise RequestBudgetExceeded("analysis_cost_limit_exceeded")
+        response = self._client.converse(**request)
         self._check_stop_reason(response, expected="tool_use")
         raw_usage = response.get("usage") or {}
         usage = {
@@ -557,11 +584,14 @@ class GuardrailsClient:
         )
 
     def check(self, text: str, source: str = "INPUT") -> bool:
+        block: dict[str, Any] = {"text": text}
+        if source == "INPUT":
+            block["qualifiers"] = ["guard_content"]
         response = self._client.apply_guardrail(
             guardrailIdentifier=self.guardrail_id,
             guardrailVersion=self.guardrail_version,
             source=source,
-            content=[{"text": {"text": text}}],
+            content=[{"text": block}],
         )
         return response["action"] == "NONE"
 

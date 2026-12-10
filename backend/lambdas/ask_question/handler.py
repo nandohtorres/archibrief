@@ -51,7 +51,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from botocore.exceptions import ClientError, ConnectTimeoutError, ReadTimeoutError
+from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError, ReadTimeoutError
 
 from backend.chat.access import (
     FINAL_STATUSES,
@@ -63,11 +63,30 @@ from backend.chat.access import (
 from backend.chat.answer import MODEL_CONNECT_TIMEOUT_SECONDS, ChatClients, answer_question
 from backend.chat.context import ReviewContext, build_review_context
 from backend.chat.observe import log_chat_event, question_hash
-from backend.chat.pricing import GUARDRAIL_INPUT_MICRO_USD_PER_UNIT, reserve_micro_usd
-from backend.chat.prompt import MAX_OUTPUT_TOKENS, PROMPT_VERSION, build_system_prompt
+from backend.chat.pricing import (
+    CHAT_GROUNDING_RESERVE,
+    CHAT_RETRIEVAL_RESERVE,
+    GUARDRAIL_INPUT_MICRO_USD_PER_UNIT,
+    chat_generation_bound,
+    text_units,
+)
+from backend.chat.prompt import (
+    ANSWER_SCHEMA,
+    MAX_OUTPUT_TOKENS,
+    PROMPT_VERSION,
+    build_system_prompt,
+    build_turn_text,
+    history_for_prompt,
+)
 from backend.chat.suggested import find_suggestion
 from backend.chat.verify import REFUSAL_TEXTS, MalformedAnswer, VerifiedAnswer
-from backend.shared.admission import AdmissionDenied, budget_actions, request_digest
+from backend.shared.admission import (
+    AdmissionDenied,
+    budget_actions,
+    positive_setting,
+    request_digest,
+    review_budget_day,
+)
 from backend.shared.clients import (
     BedrockEmbeddingClient,
     BedrockReasoningClient,
@@ -83,10 +102,12 @@ from backend.shared.clients import (
 )
 from backend.shared.http import JSON_HEADERS, api_handler
 from backend.shared.kill_switch import paid_work_allowed
+from backend.shared.model_request_budget import RequestBudgetExceeded
 from backend.shared.public_access import capability_allowed
 from backend.shared.retention import review_expires_at, review_is_live
 from backend.shared.review_projection import current_ledger
 from backend.shared.sanitize import QuestionRejected, check_question
+from backend.shared.screening_budget import prompt_attack_cost
 
 # The small calls (Guardrails, embedding, S3 Vectors) normally take well
 # under a second.
@@ -130,7 +151,8 @@ ERROR_MESSAGES = {
     "request_expired": "That saved answer has expired. Start a new question.",
     "request_conflict": "That request ID belongs to a different question. Start a new question.",
     "review_quota_exhausted": "You've used this review's questions.",
-    "daily_cap_reached": "Today's free questions are used up. Try again tomorrow.",
+    "daily_cap_reached": "This review's budget for questions has been reached.",
+    "admission_unavailable": "Questions can't be admitted right now. Try again shortly.",
     "too_many_blocked": "Too many questions on this review couldn't be processed.",
     "too_many_failed": "Answers on this review keep failing. Try again later.",
     "answer_failed": "The answer couldn't be completed. Your question wasn't counted.",
@@ -191,10 +213,6 @@ def _parse_body(event: dict) -> dict[str, Any] | None:
     if focus is not None and not isinstance(focus, str):
         return None
     return body
-
-
-def _day(now: float) -> str:
-    return datetime.fromtimestamp(now, UTC).strftime("%Y%m%d")
 
 
 class _Tables:
@@ -378,7 +396,7 @@ def _precheck(
     review: dict[str, Any],
     counts_slot: bool,
     reserve: int,
-    now: float,
+    day: str,
 ) -> str | None:
     """Cheap reads before any spend, so a review or day that's used up
     doesn't keep paying for Guardrails checks. The admission transaction
@@ -392,10 +410,9 @@ def _precheck(
         "CHAT_BLOCKED_PER_REVIEW", DEFAULT_BLOCKED_PER_REVIEW
     ):
         return "too_many_blocked"
-    day = _day(now)
-    budget = _env_int("CHAT_DAILY_BUDGET_MICRO_USD", DEFAULT_DAILY_BUDGET_MICRO_USD)
+    budget = positive_setting("CHAT_DAILY_BUDGET_MICRO_USD", DEFAULT_DAILY_BUDGET_MICRO_USD)
     spent = tables.counters.get_item(_spend_key(day))
-    if int((spent or {}).get("spent", 0)) + reserve > budget:
+    if int((spent or {}).get("spent", 0)) + reserve >= budget:
         return "daily_cap_reached"
     count = tables.counters.get_item({"counterKey": f"global#{day}#chat_questions"})
     max_count = _env_int("CHAT_DAILY_MAX_QUESTIONS", DEFAULT_DAILY_MAX_QUESTIONS)
@@ -430,18 +447,13 @@ def _admit(
     question_item: dict[str, Any],
     suggestion_key: str | None,
     count_slot: bool,
-    reserve: int,
+    reserve: int | None,
     now: float,
     review: dict,
+    day: str,
 ) -> str | None:
     """The admission transaction. None on success, else an error code."""
     limit = questions_per_review()
-    budget = _env_int("CHAT_DAILY_BUDGET_MICRO_USD", DEFAULT_DAILY_BUDGET_MICRO_USD)
-    max_count = _env_int("CHAT_DAILY_MAX_QUESTIONS", DEFAULT_DAILY_MAX_QUESTIONS)
-    if reserve > budget or max_count <= 0:
-        return "daily_cap_reached"
-    day = _day(now)
-    counter_ttl = int(now) + COUNTER_TTL_SECONDS
     record_condition = "attribute_not_exists(questionKey) OR attribute_not_exists(#expiry) OR #s = :failed OR #expiry <= :now OR ((#s = :in_flight OR #s = :screening) AND createdAt < :stale)"
     record_values = {
         ":failed": "failed",
@@ -499,66 +511,16 @@ def _admit(
             }
         )
         roles.append("suggestion_record")
-    actions.append(
-        {
-            "Update": {
-                "TableName": tables.counters_name,
-                "Key": _spend_key(day),
-                "UpdateExpression": "SET spent = if_not_exists(spent, :zero) + :reserve, "
-                "#ttl = if_not_exists(#ttl, :ttl)",
-                # spent + reserve <= budget, written so DynamoDB can check it.
-                "ConditionExpression": "attribute_not_exists(spent) OR spent <= :room",
-                "ExpressionAttributeNames": {"#ttl": "ttl"},
-                "ExpressionAttributeValues": {
-                    ":zero": 0,
-                    ":reserve": reserve,
-                    ":room": budget - reserve,
-                    ":ttl": counter_ttl,
-                },
-            }
-        }
-    )
-    roles.append("daily_budget")
-    # Typed questions already counted when their screening claim was made.
-    if not screened:
-        actions.append(
-            {
-                "Update": {
-                    "TableName": tables.counters_name,
-                    "Key": {"counterKey": f"global#{day}#chat_questions"},
-                    "UpdateExpression": "SET n = if_not_exists(n, :zero) + :one, "
-                    "#ttl = if_not_exists(#ttl, :ttl)",
-                    "ConditionExpression": "attribute_not_exists(n) OR n < :max",
-                    "ExpressionAttributeNames": {"#ttl": "ttl"},
-                    "ExpressionAttributeValues": {
-                        ":zero": 0,
-                        ":one": 1,
-                        ":max": max_count,
-                        ":ttl": counter_ttl,
-                    },
-                }
-            }
-        )
-        roles.append("daily_count")
-    try:
-        shared = budget_actions(
-            review,
-            reserve,
-            count_request=not screened,
-            now=now,
-            table_name=tables.counters_name,
-        )
-    except AdmissionDenied:
-        return "daily_cap_reached"
-    actions.extend(shared)
-    roles.extend(["daily_budget"] * len(shared))
+    if reserve is not None:
+        try:
+            budget_updates = _chat_budget_actions(tables, review, reserve, now, day)
+        except AdmissionDenied:
+            return "daily_cap_reached"
+        actions.extend(budget_updates)
+        roles.extend(["daily_budget"] * len(budget_updates))
     try:
         tables.transactions.transact_write(actions)
     except TransactionCanceled as exc:
-        # Only a failed condition means a limit was hit. Anything else
-        # (TransactionConflict on the shared daily counters when two
-        # questions land at once, throttling) is a retryable collision,
-        # not "today's questions are used up".
         failed = {
             roles[i]
             for i, reason in enumerate(exc.reasons[: len(roles)])
@@ -574,12 +536,98 @@ def _admit(
     return None
 
 
-def _settle(tables: _Tables, reserve: int, actual: int, now: float) -> None:
-    tables.counters.update_item(
-        Key=_spend_key(_day(now)),
-        UpdateExpression="ADD spent :delta",
-        ExpressionAttributeValues={":delta": actual - reserve},
+def _chat_budget_actions(
+    tables: _Tables, review: dict, reserve: int, now: float, day: str
+) -> list[dict]:
+    budget = positive_setting("CHAT_DAILY_BUDGET_MICRO_USD", DEFAULT_DAILY_BUDGET_MICRO_USD)
+    max_count = _env_int("CHAT_DAILY_MAX_QUESTIONS", DEFAULT_DAILY_MAX_QUESTIONS)
+    counter_ttl = (
+        int(datetime.strptime(day, "%Y%m%d").replace(tzinfo=UTC).timestamp()) + COUNTER_TTL_SECONDS
     )
+    if reserve >= budget or max_count <= 0 or counter_ttl <= now:
+        raise AdmissionDenied()
+    shared = budget_actions(review, reserve, now=now, table_name=tables.counters_name, day=day)
+    return [
+        {
+            "Update": {
+                "TableName": tables.counters_name,
+                "Key": _spend_key(day),
+                "UpdateExpression": "SET spent = if_not_exists(spent, :zero) + :reserve, "
+                "#ttl = if_not_exists(#ttl, :ttl)",
+                "ConditionExpression": "attribute_not_exists(counterKey) OR (spent >= :zero AND spent < :room AND #ttl > :now)",
+                "ExpressionAttributeNames": {"#ttl": "ttl"},
+                "ExpressionAttributeValues": {
+                    ":zero": 0,
+                    ":reserve": reserve,
+                    ":room": budget - reserve,
+                    ":ttl": counter_ttl,
+                    ":now": int(now),
+                },
+            }
+        },
+        {
+            "Update": {
+                "TableName": tables.counters_name,
+                "Key": {"counterKey": f"global#{day}#chat_questions"},
+                "UpdateExpression": "SET n = if_not_exists(n, :zero) + :one, "
+                "#ttl = if_not_exists(#ttl, :ttl)",
+                "ConditionExpression": "attribute_not_exists(counterKey) OR (n >= :zero AND n < :max AND #ttl > :now)",
+                "ExpressionAttributeNames": {"#ttl": "ttl"},
+                "ExpressionAttributeValues": {
+                    ":zero": 0,
+                    ":one": 1,
+                    ":max": max_count,
+                    ":ttl": counter_ttl,
+                    ":now": int(now),
+                },
+            }
+        },
+        *shared,
+    ]
+
+
+def _settle(tables: _Tables, item: dict, reserve: int, actual: int, day: str) -> None:
+    if not 0 < actual < reserve:
+        return
+    try:
+        tables.transactions.transact_write(
+            [
+                {
+                    "Update": {
+                        "TableName": tables.questions_name,
+                        "Key": {"reviewId": item["reviewId"], "questionKey": item["questionKey"]},
+                        "UpdateExpression": "SET costSettled = :yes",
+                        "ConditionExpression": (
+                            "attribute_not_exists(costSettled) AND costMicroUsd = :actual "
+                            "AND requestDigest = :digest AND createdAt = :created"
+                        ),
+                        "ExpressionAttributeValues": {
+                            ":yes": True,
+                            ":actual": actual,
+                            ":digest": item["requestDigest"],
+                            ":created": item["createdAt"],
+                        },
+                    }
+                },
+                {
+                    "Update": {
+                        "TableName": tables.counters_name,
+                        "Key": _spend_key(day),
+                        "UpdateExpression": "SET spent = spent - :refund",
+                        "ConditionExpression": "spent >= :reserve AND #ttl > :now",
+                        "ExpressionAttributeNames": {"#ttl": "ttl"},
+                        "ExpressionAttributeValues": {
+                            ":refund": reserve - actual,
+                            ":reserve": reserve,
+                            ":now": int(time.time()),
+                        },
+                    }
+                },
+            ]
+        )
+    except (TransactionCanceled, BotoCoreError, ClientError):
+        # Preserve the reservation if a refund cannot be applied atomically.
+        return
 
 
 def _answer_fields(answer: VerifiedAnswer) -> dict[str, Any]:
@@ -718,28 +766,63 @@ def handler(event: dict, context: object) -> dict:
     model_id = os.environ.get("CHAT_MODEL_ID", DEFAULT_MODEL_ID)
     canary = os.environ.get("CHAT_CANARY", "")
     log.update({"model_id": model_id, "prompt_version": PROMPT_VERSION})
-    prompt_chars = len(build_system_prompt(canary)) + len(ctx.cached_text()) + 12000
-    reserve = reserve_micro_usd(model_id, prompt_chars, MAX_OUTPUT_TOKENS)
-    log["reserve_micro_usd"] = reserve
+    context_id = os.environ.get("CHAT_CONTEXT_GUARDRAIL_ID")
+    context_version = os.environ.get("CHAT_CONTEXT_GUARDRAIL_VERSION")
+    if not context_id or not context_version:
+        return finish(
+            _error(503, "guardrails_unavailable"), "rejected", error="guardrails_unavailable"
+        )
     counts_slot = suggestion_key is None
-    turned_away = _precheck(tables, review, counts_slot, reserve, now)
+    history = _history(tables, review_id, question_key, now) if counts_slot else []
+    cached = ctx.cached_text()
+    turn = build_turn_text(question, history_for_prompt(history), [], focus_alias)
+    # Use bytes as an initial sizing bound with room for corpus retrieval
+    # and wire structure. CountTokens checks the actual request before Converse.
+    input_bound = (
+        sum(
+            len(text.encode("utf-8"))
+            for text in (build_system_prompt(canary), cached, turn, json.dumps(ANSWER_SCHEMA))
+        )
+        + 12000
+    )
+    try:
+        model_reserve = chat_generation_bound(model_id, input_bound, MAX_OUTPUT_TOKENS) + 1
+    except ValueError:
+        return finish(_error(503, "admission_unavailable"), "rejected", error="unpriced_chat_model")
+    screening_cost = (
+        GUARDRAIL_INPUT_MICRO_USD_PER_UNIT * text_units(len(question.encode("utf-8")))
+        if counts_slot
+        else 0
+    )
+    reserve = (
+        model_reserve
+        + screening_cost
+        + prompt_attack_cost(cached)
+        + CHAT_RETRIEVAL_RESERVE
+        + CHAT_GROUNDING_RESERVE
+    )
+    log["reserve_micro_usd"] = reserve
+    try:
+        day = review_budget_day(review, now, tables.counters)
+    except AdmissionDenied as exc:
+        return finish(_error(503, exc.code), "rejected", error=exc.code)
+    try:
+        turned_away = _precheck(tables, review, counts_slot, reserve, day)
+    except AdmissionDenied:
+        turned_away = "daily_cap_reached"
     if turned_away:
         return finish(_error(429, turned_away), "rejected", error=turned_away)
 
     screening_claim = None
-    screening_cost = 0
     if suggestion_key is None:
         screening_claim = uuid.uuid4().hex
-        screening_cost = GUARDRAIL_INPUT_MICRO_USD_PER_UNIT
         screening_item = {
             **base_item,
             "question": question,
             "status": "screening",
             "screeningClaim": screening_claim,
         }
-        refused = _admit(
-            tables, review_id, screening_item, None, False, screening_cost, now, review
-        )
+        refused = _admit(tables, review_id, screening_item, None, False, reserve, now, review, day)
         if refused:
             code = {"request_in_progress": 409, "chat_busy": 503}.get(refused, 429)
             return finish(_error(code, refused), "rejected", error=refused)
@@ -761,7 +844,7 @@ def handler(event: dict, context: object) -> dict:
             fields = {
                 "blocked_filters": verdict.filters,
                 "question_sha256": question_hash(question),
-                "est_cost_micro_usd": GUARDRAIL_INPUT_MICRO_USD_PER_UNIT,
+                "est_cost_micro_usd": screening_cost,
             }
             max_blocked = _env_int("CHAT_BLOCKED_PER_REVIEW", DEFAULT_BLOCKED_PER_REVIEW)
             if not _record_blocked(tables, review_id, max_blocked):
@@ -778,6 +861,7 @@ def handler(event: dict, context: object) -> dict:
                 "answer": [{"text": REFUSAL_TEXTS["blocked"], "citations": []}],
             }
             tables.questions.put_item(item)
+            _settle(tables, item, reserve, screening_cost, day)
             return finish(
                 _success(item, _remaining(review, limit), limit),
                 "blocked",
@@ -791,16 +875,16 @@ def handler(event: dict, context: object) -> dict:
         question_item["screeningClaim"] = screening_claim
     if focus_alias:
         question_item["focusFindingId"] = ctx.finding_ids[focus_alias]
-    history = [] if suggestion_key else _history(tables, review_id, question_key, now)
     refused = _admit(
         tables,
         review_id,
         question_item,
         suggestion_key,
         counts_slot,
-        reserve - screening_cost,
+        None if screening_claim else reserve,
         now,
         review,
+        day,
     )
     if refused == "request_in_progress":
         again = tables.questions.get_item({"reviewId": review_id, "questionKey": question_key})
@@ -815,7 +899,20 @@ def handler(event: dict, context: object) -> dict:
     in_flight_keys = [question_key] + ([suggestion_key] if suggestion_key else [])
     try:
         clients = _clients(model_id)
+        clients.context_guardrail = (context_id, context_version)
+        clients.model_input_token_limit = input_bound
         result = answer_question(ctx, question, history, focus_alias, clients, canary, deadline)
+    except RequestBudgetExceeded as exc:
+        _mark_failed(tables, review_id, in_flight_keys, exc.code)
+        _record_failure(tables, review_id, refund=counts_slot)
+        error = (
+            "daily_cap_reached"
+            if exc.code == "analysis_cost_limit_exceeded"
+            else "admission_unavailable"
+        )
+        return finish(
+            _error(429 if error == "daily_cap_reached" else 503, error), "failed", error=exc.code
+        )
     except (ReadTimeoutError, ConnectTimeoutError):
         _mark_failed(tables, review_id, in_flight_keys, "answer_timeout")
         _record_failure(tables, review_id, refund=counts_slot)
@@ -873,7 +970,8 @@ def handler(event: dict, context: object) -> dict:
                 **stored_fields,
             }
         )
-    _settle(tables, reserve, result.cost_micro_usd, now)
+    if result.answer.refusal_reason != "blocked":
+        _settle(tables, item, reserve, result.cost_micro_usd, day)
 
     used = int(review.get("questionsUsed", 0)) + (1 if counts_slot else 0)
     return finish(

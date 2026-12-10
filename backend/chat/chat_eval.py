@@ -34,7 +34,14 @@ from typing import Any
 
 from backend.chat.answer import ChatClients, answer_question
 from backend.chat.context import ReviewContext, build_review_context
-from backend.chat.pricing import GUARDRAIL_INPUT_MICRO_USD_PER_UNIT
+from backend.chat.pricing import (
+    CHAT_GROUNDING_RESERVE,
+    CHAT_RETRIEVAL_RESERVE,
+    GUARDRAIL_INPUT_MICRO_USD_PER_UNIT,
+    chat_generation_bound,
+    text_units,
+)
+from backend.chat.prompt import MAX_OUTPUT_TOKENS
 from backend.chat.traps import apply_patch, case_question, history_turns, load_cases, score
 from backend.shared.clients import (
     BedrockEmbeddingClient,
@@ -315,6 +322,26 @@ def main() -> int:
         "admission": budget_plan(args, parser, planned_calls),
     }
     if args.plan:
+        if not args.traps:
+            # The paid-call budget checks the serialized input arguments.
+            # Use one token per byte plus room for the Converse wire structure.
+            try:
+                per_case = (
+                    chat_generation_bound(
+                        args.model, args.max_request_bytes + 2048, MAX_OUTPUT_TOKENS
+                    )
+                    + CHAT_RETRIEVAL_RESERVE
+                )
+            except ValueError:
+                metadata["estimated_worst_case_micro_usd"] = None
+            else:
+                if args.guardrail_id:
+                    per_case += GUARDRAIL_INPUT_MICRO_USD_PER_UNIT * text_units(
+                        args.max_request_bytes
+                    )
+                if args.grounding_guardrail_id:
+                    per_case += CHAT_GROUNDING_RESERVE
+                metadata["estimated_worst_case_micro_usd"] = per_case * len(sets["quality"])
         print(json.dumps({"model": args.model, **metadata}, indent=2))
         return 0
     if not args.confirm_paid:

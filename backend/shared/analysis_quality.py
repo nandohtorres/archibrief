@@ -15,6 +15,8 @@ REASONS = {
     "schema_validation_rejected",
     "quality_not_recorded",
     "model_unavailable",
+    "input_screen_blocked",
+    "input_screen_unavailable",
     "model_findings_capped",
     "request_budget_exceeded",
     "evidence_budget_limited",

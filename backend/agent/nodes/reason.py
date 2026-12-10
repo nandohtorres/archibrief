@@ -1082,16 +1082,16 @@ def reason_node(state: dict) -> dict:
         state["generation_budget"].check_deadline()
 
     workload_brief = state["workload_brief"]
-    # User-typed clarification answers reach the prompt too, so they get the
-    # same Guardrails screen as the brief.
-    answered = [
-        str(field.get("value"))
-        for field in (state.get("preflight_fields") or {}).values()
-        if isinstance(field, dict) and field.get("outcome") == "answered" and field.get("value")
-    ]
-    screened_input = "\n".join([workload_brief, *answered])
-    if not guardrails.check(screened_input, source="INPUT"):
-        raise GuardrailBlocked("reason_input")
+    if state.get("generation_budget") is None:
+        # Local adapters without a worker receipt still screen the brief.
+        # The trusted worker already screened the bound production inputs.
+        answered = [
+            str(field.get("value"))
+            for field in (state.get("preflight_fields") or {}).values()
+            if isinstance(field, dict) and field.get("outcome") == "answered" and field.get("value")
+        ]
+        if not guardrails.check("\n".join([workload_brief, *answered]), source="INPUT"):
+            raise GuardrailBlocked("reason_input")
 
     retrieved_chunks = state.get("retrieved_chunks", [])
     rule_findings = state.get("rule_findings", [])

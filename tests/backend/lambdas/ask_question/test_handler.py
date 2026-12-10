@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import boto3
@@ -126,6 +127,7 @@ def env(monkeypatch):
                 "reviewId": "r1",
                 "status": "complete",
                 "reportS3Key": LEDGER_KEY,
+                "createdAt": datetime.now(UTC).isoformat(),
                 "ttl": int(time.time()) + 86400,
             }
         )
@@ -137,6 +139,8 @@ def env(monkeypatch):
             "REPORTS_BUCKET_NAME": "reports",
             "KILL_SWITCH_PARAMETER_NAME": "/archibrief-dev/kill-switch",
             "CHAT_GUARDRAIL_ID": "chat-guardrail",
+            "CHAT_CONTEXT_GUARDRAIL_ID": "review-guardrail",
+            "CHAT_CONTEXT_GUARDRAIL_VERSION": "1",
             "CHAT_CANARY": CANARY,
             "CHAT_PUBLIC_ENABLED": "true",
             "AWS_DEFAULT_REGION": "us-east-1",
@@ -268,7 +272,7 @@ def _daily_counters(env):
 def test_screening_has_an_atomic_reservation_before_the_paid_call(env, monkeypatch):
     def assess(self, text):
         counters = _daily_counters(env)
-        assert counters["chat_spent_micro_usd"]["spent"] == 300
+        assert counters["chat_spent_micro_usd"]["spent"] > 300
         assert counters["chat_questions"]["n"] == 1
         assert "questionsUsed" not in _review(env)
         return GuardrailVerdict(blocked=False, filters=[])
@@ -288,7 +292,10 @@ def test_blocked_and_failed_screening_remain_charged_without_a_question_slot(
     request = _ask()
     assert _call(request)[0] == (503 if failure else 200)
     counters = _daily_counters(env)
-    assert counters["chat_spent_micro_usd"]["spent"] == 300
+    if failure:
+        assert counters["chat_spent_micro_usd"]["spent"] > 300
+    else:
+        assert counters["chat_spent_micro_usd"]["spent"] == 300
     assert counters["chat_questions"]["n"] == 1
     assert env.reasoning.calls == []
     assert "questionsUsed" not in _review(env)
@@ -974,4 +981,81 @@ def test_an_old_stored_suggestion_is_served_without_its_price(env):
             "amounts_removed": 1,
             "quotes_omitted": 1,
         }
+    assert env.reasoning.calls == []
+
+@pytest.mark.parametrize("extra", [0, 1])
+def test_chat_refuses_exact_and_over_budget_before_paid_screen(env, monkeypatch, extra):
+    def estimate(tables, review, counts_slot, reserve, day):
+        monkeypatch.setenv("CHAT_DAILY_BUDGET_MICRO_USD", str(reserve - extra))
+        return "daily_cap_reached"
+
+    monkeypatch.setattr(handler_module, "_precheck", estimate)
+    assert _call(_ask())[0] == 429
+    # A stale read must not bypass the write condition.
+    monkeypatch.setattr(handler_module, "_precheck", lambda *args: None)
+    assert _call(_ask())[0] == 429
+    assert FakeGuardrails.calls == 0
+    assert env.reasoning.calls == []
+    assert env.counters.scan()["Items"] == []
+
+
+@pytest.mark.parametrize("expire", [False, True])
+def test_chat_dispatch_and_settlement_use_original_day(env, monkeypatch, expire):
+    from types import SimpleNamespace
+
+    from backend.shared import admission
+
+    midnight = datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC)
+    clock = SimpleNamespace(now=midnight.timestamp())
+    monkeypatch.setattr(admission, "time", SimpleNamespace(time=lambda: clock.now))
+    monkeypatch.setattr(handler_module, "time", SimpleNamespace(
+        time=lambda: clock.now, monotonic=time.monotonic,
+    ))
+    env.reviews.update_item(
+        Key={"reviewId": "r1"},
+        UpdateExpression="SET createdAt = :created, #ttl = :ttl",
+        ExpressionAttributeNames={"#ttl": "ttl"},
+        ExpressionAttributeValues={":created": midnight.isoformat(), ":ttl": int(clock.now) + 90000},
+    )
+    assert admission.reserve_operation(_review(env), "initial", {}, 400000)
+    clock.now += 1
+
+    key = {"counterKey": "global#20261231#chat_spent_micro_usd"}
+    reserved = []
+
+    def assess(self, question):
+        reserved.append(env.counters.get_item(Key=key)["Item"]["spent"])
+        return GuardrailVerdict(blocked=False, filters=[])
+
+    answer = env.reasoning.converse_tool_cached
+
+    def answer_then_expire(**kwargs):
+        result = answer(**kwargs)
+        if expire:
+            env.counters.update_item(
+                Key=key, UpdateExpression="SET #ttl = :exp",
+                ExpressionAttributeNames={"#ttl": "ttl"},
+                ExpressionAttributeValues={":exp": int(clock.now)},
+            )
+        return result
+
+    monkeypatch.setattr(FakeGuardrails, "assess", assess)
+    monkeypatch.setattr(env.reasoning, "converse_tool_cached", answer_then_expire)
+    assert _call(_ask())[0] == 200
+    question, = env.questions.scan()["Items"]
+    remaining = env.counters.get_item(Key=key)["Item"]["spent"]
+    assert remaining == (reserved[0] if expire else question["costMicroUsd"])
+    assert bool(question.get("costSettled")) is not expire
+    assert not any("202701" in row["counterKey"] for row in env.counters.scan()["Items"])
+    assert env.reasoning.calls[0]["context_guardrail"] == ("review-guardrail", "1")
+
+    tables = handler_module._Tables()
+    handler_module._settle(tables, question, reserved[0], int(question["costMicroUsd"]), "20261231")
+    assert env.counters.get_item(Key=key)["Item"]["spent"] == remaining
+
+
+def test_missing_context_guardrail_refuses_before_paid_screen(env, monkeypatch):
+    monkeypatch.delenv("CHAT_CONTEXT_GUARDRAIL_ID")
+    assert _call(_ask())[0] == 503
+    assert FakeGuardrails.calls == 0
     assert env.reasoning.calls == []

@@ -198,9 +198,9 @@ def test_retrieval_excludes_whole_oversized_unicode_chunks_and_counts_omissions(
     from backend.agent.nodes.retrieve import retrieve_node
     from backend.shared.model_request_budget import MAX_EVIDENCE_BYTES, evidence_bytes
 
-    text = 'quoted \\" AWS guidance é'
+    text = 'quoted \\" AWS guidance Ã©'
     chunks = [
-        {"key": "large", "metadata": {"chunk_id": "large", "text": "é" * 44000}},
+        {"key": "large", "metadata": {"chunk_id": "large", "text": "Ã©" * 44000}},
         {"key": "small", "metadata": {"chunk_id": "small", "text": text}},
     ]
     adapter = SimpleNamespace(
@@ -272,3 +272,90 @@ def test_preflight_count_uses_the_same_foundation_model_as_exact_generation_admi
         key: generation_request(payload, [])[key]
         for key in ("system", "messages", "toolConfig")
     }
+
+
+@pytest.mark.parametrize("extra", [0, 1])
+def test_envelope_refuses_at_or_above_reservation(extra):
+    payload = {"workload_brief": "A small workload", "terraform_resources": {}}
+    service = Service()
+    size = prepare_envelope(payload, service, 400000)["cost_bound_micro_usd"]
+    with pytest.raises(RequestBudgetExceeded, match="analysis_cost_limit_exceeded"):
+        prepare_envelope(payload, service, size - extra)
+    assert prepare_envelope(payload, service, size + 1)["cost_bound_micro_usd"] == size
+
+
+@pytest.mark.parametrize("extra", [0, 1])
+def test_generation_refuses_at_or_above_reservation(extra):
+    from backend.shared.model_request_budget import generation_cost_micro_usd
+
+    service = Service()
+    value = client(service)
+    budget = value.generation_budget
+    budget.screening_cost_micro_usd = 900
+    exact = generation_cost_micro_usd(service.count, 12288) + budget.other_allowance
+    budget.reservation = exact - extra
+    with pytest.raises(RequestBudgetExceeded, match="analysis_cost_limit_exceeded"):
+        call(value)
+    assert [name for name, _ in service.calls] == ["count"]
+    budget.reservation = exact + 1
+    assert call(value) == {"findings": []}
+
+
+def test_chat_counts_guarded_context_before_paying_and_refuses_over_token_limit():
+    service = Service()
+    value = client(service)
+    cap = service.count
+    options = {
+        "system_prompt": "System",
+        "cached_user_text": "Derived inventory",
+        "user_text": "Question",
+        "max_tokens": 1500,
+        "tool_name": "emit_findings",
+        "tool_description": "Answer",
+        "input_schema": {"type": "object"},
+        "context_guardrail": ("prompt-guardrail", "2"),
+    }
+    with pytest.raises(RequestBudgetExceeded, match="analysis_cost_limit_exceeded"):
+        value.converse_tool_cached(**options, model_input_token_limit=cap - 1)
+    assert [name for name, _ in service.calls] == ["count"]
+    value.converse_tool_cached(**options, model_input_token_limit=cap)
+    counted = service.calls[-2][1]["input"]["converse"]
+    generated = service.calls[-1][1]
+    assert counted["messages"] == generated["messages"]
+    assert generated["messages"][0]["content"][0] == {
+        "guardContent": {"text": {"text": "Derived inventory", "qualifiers": ["guard_content"]}}
+    }
+    assert generated["guardrailConfig"] == {
+        "guardrailIdentifier": "prompt-guardrail", "guardrailVersion": "2",
+    }
+
+
+def test_review_screen_covers_late_terraform_text_and_stops_on_block(monkeypatch):
+    from backend.shared import review_screen
+    from backend.shared.screening_budget import SCREEN_CHARS, prompt_attack_cost, review_screen_cost
+
+    payload = {
+        "workload_brief": "Workload",
+        "raw_archive": "RAW_ARCHIVE_SENTINEL",
+        "terraform_resources": {"resources": [
+            {"name": "?" * SCREEN_CHARS, "description": "BLOCK_SENTINEL"},
+            {"name": "a" * SCREEN_CHARS},
+        ]},
+    }
+    chunks = []
+    outcomes = []
+    receipt = object()
+
+    def check(text, *, source):
+        assert source == "INPUT"
+        chunks.append(text)
+        return "BLOCK_SENTINEL" not in text
+
+    monkeypatch.setattr(review_screen, "claim_input_screen", lambda _: receipt)
+    monkeypatch.setattr(review_screen, "finish_input_screen", lambda r, allowed: outcomes.append((r, allowed)))
+    assert not screen_review(payload, SimpleNamespace(check=check))
+    assert outcomes == [(receipt, False)]
+    assert len(chunks) == 2
+    assert len(chunks[0]) == SCREEN_CHARS
+    assert all("RAW_ARCHIVE_SENTINEL" not in chunk for chunk in chunks)
+    assert review_screen_cost(payload) > sum(map(prompt_attack_cost, chunks))
