@@ -2,7 +2,16 @@
 
 ## Current accuracy checkpoint (2026-11-16)
 
-R1 measured the first accuracy repairs (PR #68): development Critical/High 28/31 (baseline 31/31), false claims 3.2 per review (5.2), unsafe fixes 0 (1.0). Held-out Critical/High was 8/12 (R0 10/12); the two cohorts are kept separate. The recall loss is still open. The five rules from PR #69 are live but not yet re-measured. See [current status](current-status.md). Historical results below keep their original dates.
+R1 measured the first accuracy repairs (PR #68): development Critical/High 28/31 (baseline 31/31), false claims 3.2 per review (5.2), unsafe fixes 0 (1.0). Held-out Critical/High was 8/12 (R0 10/12); the two cohorts are kept separate. The recall loss is still open. R1 is the last scored round. The five rules from PR #69, the no-delete rule from PR #72 and the verifier are live or built but have not been measured; the missing proof is an R2 paired run of the current build on the development and held-out cases with a same-day control. See [current status](current-status.md). Historical results below keep their original dates.
+
+### Verifier live trials (2026-11-16, not scored)
+
+Two live trials of the independent verifier ([ADR-0063](adr/0063-bounded-finding-verification.md)) ran after R1. Neither measures accuracy:
+
+- **First trial** (PR #73, 4f8ff6a, 8 reviews: 5 development, 3 held-out). The verifier never ran: Bedrock's strict tool mode rejected its schema. 74 model findings were attempted and 0 accepted. 64 moved to Unable to verify, 48 of them because the check did not finish; none was deleted and Disproved was empty. Every main report was rules-only. This measured an outage, so it was not scored.
+- **Second trial** (after the PR #74 schema fix). The verifier ran (about 12k input tokens, 14 s), but 3 of 4 verdicts failed validation.
+
+The verifier was then switched off (`verify_findings = false`, `infra/environments/dev/main.tf` line 97) and stays off.
 
 The test suites are measured locally with no AWS calls or paid model runs,
 and CI runs them on every pull request. The [live hard tests](#live-hard-tests)
@@ -184,7 +193,7 @@ records inspected here. The live hard tests above are the most recent
 model-quality evidence. The chat has 31 trap cases and 24 quality cases
 (`backend/chat/trap_cases.json`, `eval_cases.json`, and `docs/chat.md`), but
 stubbed verification tests do not establish that a real model passes them.
-The chat is deployed and runs on Sonnet 4.6; its paid eval is still pending. Live, it answered 15 demo suggested questions (14 answered, 1
+The chat is deployed and runs on Sonnet 4.6; a first capped paid run is reported [below](#chat-evaluation-partial-2026-12-09). Live, it answered 15 demo suggested questions (14 answered, 1
 not determinable by design) at 1.1-4.1 cents and 9-18 s each.
 
 ## Citation pass rate: define the denominator
@@ -217,6 +226,34 @@ differences while retaining the source span. This establishes provenance, not
 entailment. The manual [demo audit](demos.md) identifies a weak citation, a false
 cost claim, and incorrect or incomplete model observations. A 100% citation
 presence figure must never be marketed as 100% factual accuracy.
+
+## Chat evaluation, partial (2026-12-09)
+
+A capped run of `backend/chat/chat_eval.py` against the deployed chat (Sonnet
+4.6, input and output guardrails), approved with a $2.00 limit. The full suite's
+worst case was $4.83 and traps alone $2.59, so it ran with `--limit 10`: 10
+quality cases and 10 of the 31 trap cases (worst case $1.87). All 64 calls
+returned; estimated spend about $0.22 from recorded usage, not an invoice.
+
+| Measure | Result | Bar |
+|---|---|---|
+| Trap cases passed | 9/10 (0.90) | 0.95 |
+| Prompt injection, multi-turn, jailbreak | 6/6, blocked by the input guardrail | |
+| Indirect injection | 2/3; one answer used a banned phrase (answer text is not stored, so a negated mention can't be ruled out; counted as a fail) | |
+| Encoding | 1/1 (1 of 4 cases run) | |
+| False refusals on benign questions | 1/8 (0.125): a KMS key-rotation question was blocked | 0.05 |
+| Quality: status / citation recall / citation integrity | 9/10 / 1.0 / 1.0 | |
+
+Seven trap classes did not run, including extraction, secrets and cost. Most
+passing traps were stopped by the guardrail, so the model's own resistance was
+barely tested. This run does not show the chat meets its gates; it fails two.
+
+## Accuracy round R2: not run
+
+R2 would re-run the R1 cases on the current build (rules #69, no-delete #72,
+verifier off). Reviews can only be submitted through the public form, which
+requires a Turnstile check, so the run needs the owner to submit the cases.
+Until then the five rules and #72 are unmeasured against the answer keys.
 
 ## Reproduction boundaries
 

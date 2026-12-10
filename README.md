@@ -11,7 +11,9 @@ ArchiBrief combines static Terraform checks with a workload brief and retrieved 
 
 ## Status
 
-**Accuracy checkpoint (2026-11-16):** The first accuracy repairs (PR #68) cut false claims from 5.2 to 3.2 per review and unsafe fixes from 1.0 to 0 on the development cases, but Critical/High recall fell (31/31 to 28/31; held-out 10/12 to 8/12). PR #69 added five deterministic rules for explicit high-risk settings; they are live but not yet re-measured. See [current status](docs/current-status.md).
+**Accuracy checkpoint (2026-11-16):** The first accuracy repairs (PR #68) cut false claims from 5.2 to 3.2 per review and unsafe fixes from 1.0 to 0 on the development cases, but Critical/High recall fell (31/31 to 28/31; held-out 10/12 to 8/12). PR #69 added five deterministic rules for explicit high-risk settings; they are live but not yet re-measured. R1 is the last scored round. See [current status](docs/current-status.md).
+
+**Redesigned (2026-12-09):** the site and the review page now lead with the findings (PRs #88 and #89, [ADR-0064](docs/adr/0064-review-page-and-site-redesign.md)). Each finding's card shows where it sits on the architecture map, and a "Read as" switch changes between the Engineer and Stakeholder views. Frontend only; the review engine is unchanged.
 
 **Live and open to the public.** Anyone can submit Terraform for a review, within a few free reviews a day (each one calls a paid model), and there are three finished demo reviews to open first. The demos cover real public Terraform: a security firm's breach lab, a Medicare data platform, and FEC databases. They load from saved files, so opening one starts no model run. Each finding was checked by hand against the code, and the ones the model got wrong carry a visible reviewer note ([docs/demos.md](docs/demos.md)).
 
@@ -21,9 +23,9 @@ ArchiBrief combines static Terraform checks with a workload brief and retrieved 
 
 **How public use is bounded:** a Cloudflare Turnstile check before each upload, AWS WAF in front of the API, and spending limits reserved in DynamoDB before every paid call: a monthly ceiling, plus daily limits globally, per visitor and per review. At 90% of the monthly AWS budget a kill switch turns itself on ([public access design](docs/public-access-implementation.md)). Not yet done: the paid chat evaluation.
 
-**Tested like an adversary.** Besides the unit and trap suites, three larger Terraform submissions with planted issues, decoys and lying briefs were run through the live site and scored by hand. They found a model blind to nested configuration, a timeout on large reviews, a polite brief that steered the review, and a summary cap that cut resources alphabetically; each prompted a recorded fix, though coverage gaps and some brief influence remain. After the fixes, all three complete the AI step in 76–94 s; the 119-resource test still misses its EU data-residency breach and four critical issues in resource types the model can't see yet ([live hard tests](docs/evaluation.md#live-hard-tests), [case study](docs/case-study.md#testing-it-like-an-adversary), [timeout incident write-up](docs/incidents/2026-10-29-review-timeouts.md)).
+**Tested like an adversary.** Besides the unit and trap suites, three larger Terraform submissions with planted issues, decoys and lying briefs were run through the live site and scored by hand. They found a model blind to nested configuration, a timeout on large reviews, a polite brief that steered the review, and a summary cap that cut resources alphabetically; each prompted a recorded fix, though coverage gaps and some brief influence remain. After the fixes, all three complete the AI step in 76–94 s; the 119-resource test (run before the 50-declaration limit existed) still misses its EU data-residency breach and four critical issues in resource types the model can't see yet ([live hard tests](docs/evaluation.md#live-hard-tests), [case study](docs/case-study.md#testing-it-like-an-adversary), [timeout incident write-up](docs/incidents/2026-10-29-review-timeouts.md)).
 
-**Next: an independent verifier pass.** A second model call checks each AI finding against its cited AWS passage and the declared configuration, and findings that fail a check move to a separate "Unable to verify" section instead of being dropped. It ships switched off and is switched on only if a paired evaluation shows no lost serious catches ([current status](docs/current-status.md)). How the project got here: [project history](docs/project-history.md).
+**Every checked claim stays visible.** Server-side checks sort the model's claims into three groups: the main findings, **Disproved** (with the fact or passage that contradicts it) and **Unable to verify** (with the reason). Nothing is deleted, and a fix that fails a safety check is withheld. Before any paid step, the review's size and estimated cost are checked: a submission with more than 50 resource declarations is refused before any model call, and if token counting is unavailable the review falls back to a labeled rules-only report. A second model pass that checks each finding on its own (the verifier) is built but switched off. In its live trials on 2026-11-16 it first did not run at all (a schema error), then, after a fix, 3 of 4 verdicts failed validation, so it stays off until that is fixed ([current status](docs/current-status.md)). How the project got here: [project history](docs/project-history.md).
 
 ## Who built it
 
@@ -37,11 +39,11 @@ Designed and built by Fernando Torres. I defined the architecture, threat model,
 4. A LangGraph subworkflow on Bedrock AgentCore retrieves AWS guidance (the brief plus topic searches picked from the declared resource types) and reasons over the brief, rule findings, and a sanitized resource summary: allowlisted settings, fixed-vocabulary facts from nested configuration, and environment and data-classification labels from tags. The reasoning model does not receive raw Terraform, and the prompt tells the model the brief can add context but not narrow the review or lower a severity (adversarial runs still showed some influence).
 5. Server-side validation checks typed findings and citation provenance before audit/finalization. A model finding's quote must match a retrieved chunk. Deterministic findings use configuration evidence rather than model citations. If the model step fails, the report still ships with the deterministic findings and says the AI analysis didn't finish.
 
-The frontend exposes progress with an early architecture diagram, findings, a stakeholder view of the same evidence, per-finding “go deeper,” report chat, and an HTML report download that includes the conversation. See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [evaluation](docs/evaluation.md), and [Trivy comparison](docs/comparison.md).
+The review page leads with the findings, each with a map of the resources it is attached to, then the claims that failed a check, the architecture overview, chat and the declared workload. Progress shows the real seven pipeline stages ("Step N of 7") and an early architecture diagram. The frontend also offers a stakeholder view of the same evidence, per-finding “go deeper,” report chat, and an HTML report download that includes the conversation. See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [evaluation](docs/evaluation.md), and [Trivy comparison](docs/comparison.md).
 
 The [engineering case study](docs/case-study.md) explains the tradeoffs, a reporting failure found during review, and what adversarial testing broke. The [decision records](docs/adr/README.md) give the reasoning behind each architectural choice.
 
-## What the receipts establish—and their limits
+## What the receipts establish, and their limits
 
 - A matching citation proves that a passage exists in retrieved material; it does **not** prove the passage supports the conclusion. The saved breach report includes a weak attack-chain citation and an incorrect data-transfer cost claim; [the demo audit](docs/demos.md) records both.
 - This is static review of the submitted slice, not inspection of deployed AWS resources, a complete dependency graph, a compliance certification, or a penetration test. Remote modules are neutralized before scanning.
@@ -110,12 +112,14 @@ one line.
 
 Live at **[archibrief.dev](https://archibrief.dev)**: open any of the three demo reviews without an account.
 
+These screenshots and the GIF are from 2026-11-16 and predate the December 2026 redesign (PRs #88 and #89). The live layout differs: findings come first, and the reader switch sits above the findings list.
+
 ![Opening a demo review: landing, demo cards, report, architecture diagram, reviewer note, Stakeholder Brief and chat](docs/screenshots/demo.gif)
 
 | | |
 |---|---|
 | ![Landing page](docs/screenshots/01-landing.png) | ![Three demo reviews of real public code](docs/screenshots/02-demo-cards.png) |
-| **Landing.** Know what's wrong with your AWS design, and why it matters. | **Real demos.** Three reviews of real public Terraform, checked by hand. |
+| **Landing (before the redesign).** The live homepage now reads: "See your AWS architecture the way an attacker would, then fix it with evidence." | **Real demos.** Three reviews of real public Terraform, checked by hand. |
 | ![Architecture diagram drawn from the code](docs/screenshots/03-diagram.png) | ![A finding with a reviewer note](docs/screenshots/04-reviewer-note.png) |
 | **Diagram.** Drawn from the code without a model; each finding sits on the resource it names. | **Evidence.** Each finding shows its evidence, confidence and source; the hand check's note marks one the model got wrong. |
 | ![Stakeholder Brief with a reviewer correction](docs/screenshots/05-stakeholder.png) | ![Report chat with cited answers](docs/screenshots/06-chat.png) |

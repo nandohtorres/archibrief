@@ -1,6 +1,6 @@
 # ArchiBrief engineering case study
 
-> **2026-11-16 update:** The first accuracy repairs reduced wrong claims and unsafe fixes in R1, but recall fell. Five deterministic rules shipped next (PR #69) and are not yet re-measured; the independent verifier is not live yet. See [current status](current-status.md). Earlier results below keep their original scope.
+> **2026-12-09 update:** The first accuracy repairs reduced wrong claims and unsafe fixes in R1, but recall fell. R1 is the last scored round: five deterministic rules shipped next (PR #69) and are not yet re-measured. Checks now keep every claim visible in Disproved or Unable to verify sections (#71, #72); the independent verifier is built but switched off after two failed live trials (#73, #74). On 2026-12-09 the site and review page were redesigned to lead with the findings (#88, #89, [ADR-0064](adr/0064-review-page-and-site-redesign.md)); the review engine did not change. See [current status](current-status.md). Earlier results below keep their original scope.
 
 ArchiBrief is an independent portfolio project that reviews an AWS Terraform
 slice against a workload brief. Its output serves two readers: the engineer

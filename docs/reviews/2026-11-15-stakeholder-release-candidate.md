@@ -4,7 +4,7 @@ The split release agreed on 2026-11-15: the Stakeholder Brief, the theme fix
 and the mobile arrow fix, shipped without P2 or the accuracy batch. Local and
 uncommitted; no push, deploy, paid call or AWS change.
 
-- Worktree: `C:\Users\ferna\cursor projects\side-projects\archibrief-release`
+- Worktree: a separate local worktree for this branch.
 - Branch: `release/stakeholder-brief`, based on `e063dfd` (the live revision).
 - `frontend/node_modules` is a junction to the main checkout's; remove the
   junction, not its target, with the worktree.
@@ -74,8 +74,8 @@ uncommitted; no push, deploy, paid call or AWS change.
   Third-party libraries came from the local venv for that check, because the
   packaged `pydantic_core` is a Linux binary. A real cold start on Lambda's
   Linux runtime was not run.
-- Screenshots: phone rows at 320 and 390 px in
-  `C:\Users\ferna\AppData\Local\Temp\claude\99eb7ac7c4093561\05e09242-c67e-4844-9876-944668fa616c\scratchpad\shots\brief-rows-320.png`
+- Screenshots: phone rows at 320 and 390 px, kept locally, not in the repository:
+  `brief-rows-320.png`
   and `brief-rows-390.png`.
 
 Not run: hosted CI, `terraform plan`, a deploy, a live smoke test.

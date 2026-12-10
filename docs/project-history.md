@@ -189,6 +189,43 @@ of the accuracy goal.
 PR #69 (merge 9483635) then added five narrow deterministic rules for explicit
 high-risk settings, because every rule-covered held-out issue was caught in both
 rounds while the lost ones had been caught only by the model. The rules are live
-but not yet re-measured. Next is an independent verifier pass and an "Unable to
-verify" section, shipped switched off and enabled only if a paired evaluation
-shows no lost Critical/High catches ([current status](current-status.md)).
+but not yet re-measured.
+
+## 2026-11-16 (later): keep every finding; verifier trial
+
+PR #71 added size and cost checks before every paid step: a submission with more
+than 50 resource declarations is refused before any model call. It also added an
+"Unable to verify" section and shipped the independent verifier switched off.
+PR #72 made a firm rule that no checked claim is deleted. Every claim now lands in
+the main findings, a **Disproved** section with the contradicting fact or passage,
+or **Unable to verify** with the reason. A fix that fails a safety check stays
+withheld. If token counting is unavailable, the review falls back to a labeled
+rules-only report instead of failing.
+
+PR #73 switched the verifier on for a live trial. Its logs showed the verifier
+never ran: Bedrock's strict tool mode rejected three schema keywords. PR #74
+removed them and added logging. After that fix the verifier ran (about 12k input
+tokens, 14 s), but 3 of 4 verdicts failed validation, so it was switched off
+again. In the first trial, every finding whose check did not finish moved to
+Unable to verify, so each report read as rules-only; that placement is a known,
+unfixed issue. It stays off until its verdicts pass validation and a paired
+evaluation shows no lost Critical/High catches ([current status](current-status.md)).
+
+## 9. Findings first (December 7 to 9)
+
+The review page put summary panels before the findings, and the layout had
+grown inconsistent: 40 text sizes, 36 spacing values and 3 font families,
+measured on 2026-12-07. Fernando reviewed eight rounds of mockups, Codex
+reviewed the walkthrough independently, and one design was chosen
+([ADR-0064](adr/0064-review-page-and-site-redesign.md)).
+
+It was built in eight reviewed steps, starting with baseline screenshots and
+regression tests for every live feature that had to survive, and shipped as
+PR #88 (60c9736). The review page now leads with the findings; each finding's
+card shows where it sits on the review's one architecture graph, highlighting
+only the resources the finding is attached to; and the type and spacing come
+from one set of tokens. A round of polish after Fernando's first live review
+(PR #89, 3f48acf) removed the "What we found" block and the Simple/Detailed
+toggle and put a "Read as" switch above the findings. The ADR's amendment lists
+what changed from the plan. The review engine did not change, and no accuracy
+round has run since R1.
