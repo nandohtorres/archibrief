@@ -1,12 +1,11 @@
 import type { AppScreen } from "@/lib/workflow";
-import { useEffect, useState, type MouseEventHandler, type ReactNode } from "react";
+import { useEffect, useState, type MouseEventHandler } from "react";
 
 type ThemeChoice = "light" | "dark";
 
-// Review pages put Download and a back-to-top button in the same thin bar
-// (step 8). The reader switch lives in the page, not here.
+// Review pages add a back-to-top button to the thin bar. Download lives in
+// the report's title card and the reader switch in the page (2026-12-10).
 export interface ReviewDockControls {
-  download: ReactNode;
   onTop: MouseEventHandler<HTMLButtonElement>;
 }
 
@@ -189,7 +188,6 @@ export function AppHeader({
               </svg>
             )}
           </button>
-          {reviewDock?.download}
           <button
             type="button"
             className="theme-toggle"
