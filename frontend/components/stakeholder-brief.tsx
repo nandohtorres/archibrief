@@ -44,6 +44,8 @@ interface StakeholderBriefProps {
   onSelectFinding: (findingId: string | null) => void;
   // The page shows one shared Findings heading above both reader views.
   hideHeading?: boolean;
+  // Jump to the full architecture map with this resource selected.
+  onOpenFullMap?: (nodeId: string) => void;
 }
 
 const SEVERITY_BARS: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1 };
@@ -98,6 +100,7 @@ function BriefFinding({
   onOpenTechnicalFinding,
   onAsk,
   onSelectFinding,
+  onOpenFullMap,
 }: {
   row: BriefRow;
   open: boolean;
@@ -107,6 +110,7 @@ function BriefFinding({
   onOpenTechnicalFinding: (findingId: string) => void;
   onAsk: (finding: ReportFinding) => void;
   onSelectFinding: (findingId: string | null) => void;
+  onOpenFullMap?: (nodeId: string) => void;
 }) {
   const { finding, card } = row;
   const [risk, approval, exposed, location] = briefCardSections(card);
@@ -157,6 +161,14 @@ function BriefFinding({
         <i aria-hidden="true">›</i>
       </summary>
       <div className="brief-row-body">
+        {/* The detail pane repeats the title beside the list on wide screens.
+            The summary above stays the accessible heading. */}
+        <div className="brief-detail-head" aria-hidden="true">
+          <small>
+            {formatFindingId(finding.record.finding_id)} · {severityWord(finding).word}
+          </small>
+          <span>{cardTitle(card)}</span>
+        </div>
         {independentCheckLabel(finding) && <p>{independentCheckLabel(finding)}</p>}
         {reviewerNote && correction && (
           <aside className="reviewer-note" aria-label="Reviewer correction">
@@ -229,6 +241,15 @@ function BriefFinding({
           <strong>Evidence confidence: {confidenceLabel(finding.record.confidence)}.</strong> How
           direct the evidence is. It doesn&apos;t measure whether the finding is right.
         </p>
+        <FindingArchitecture
+          key={open ? "open" : "closed"}
+          layout={mapLayout}
+          placement={placement ?? { kind: "not-placed", scope: null }}
+          heading={location.heading}
+          headingLevel="h5"
+          draw={open}
+          onOpenFullMap={onOpenFullMap}
+        />
         <div className="guided-actions">
           <button
             className="button secondary"
@@ -241,14 +262,6 @@ function BriefFinding({
             Ask about this finding
           </button>
         </div>
-        <FindingArchitecture
-          key={open ? "open" : "closed"}
-          layout={mapLayout}
-          placement={placement ?? { kind: "not-placed", scope: null }}
-          heading={location.heading}
-          headingLevel="h5"
-          draw={open}
-        />
       </div>
     </details>
   );
@@ -279,6 +292,7 @@ export function StakeholderBrief({
   selectedFindingId,
   onSelectFinding,
   hideHeading = false,
+  onOpenFullMap,
 }: StakeholderBriefProps) {
   const root = useRef<HTMLDivElement>(null);
   // Printing shows every row expanded, then puts the rows back.
@@ -312,7 +326,12 @@ export function StakeholderBrief({
     onOpenTechnicalFinding,
     onAsk,
     onSelectFinding,
+    onOpenFullMap,
   });
+  const counts = (["critical", "high", "medium", "low"] as Severity[]).filter(
+    (s) => model.severityCounts[s] > 0,
+  );
+  const total = model.rows.length + model.noAction.length;
   return (
     <div className="stakeholder-brief" ref={root}>
       {!hideHeading && (
@@ -321,29 +340,53 @@ export function StakeholderBrief({
         </div>
       )}
 
-      {model.rows.length > 0 && (
-        <div className="guided-findings brief-findings">
-          {model.rows.map((row) => (
-            <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
+      {total > 0 && (
+        <p className="brief-counts">
+          <strong>
+            {total} {total === 1 ? "finding" : "findings"}
+          </strong>
+          {counts.map((s) => (
+            <span key={s} className={`brief-count severity-${s}`}>
+              {model.severityCounts[s]} {s}
+            </span>
           ))}
-        </div>
+          {model.unassessedCount > 0 && (
+            <span className="brief-count">{model.unassessedCount} needing confirmation</span>
+          )}
+        </p>
       )}
 
-      {model.noAction.length > 0 && (
-        <>
-          <div className="brief-secondary">
-            <h3 className="guided-section-heading">No action proposed</h3>
-            <p className="guided-section-note">
-              These findings have an explicit no-action assessment. That is not a safety guarantee;
-              check their evidence and any reviewer corrections.
-            </p>
+      {total > 0 && (
+        // Wide screens: the list scrolls on the left and the open finding
+        // reads in a fixed pane on the right (option A, 2026-12-10).
+        <div className="brief-split" data-selected={selectedFindingId ? "" : undefined}>
+          <div className="brief-list" aria-label="Findings, most serious first">
+            {model.rows.length > 0 && (
+              <div className="guided-findings brief-findings">
+                {model.rows.map((row) => (
+                  <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
+                ))}
+              </div>
+            )}
+            {model.noAction.length > 0 && (
+              <>
+                <div className="brief-secondary brief-list-group">
+                  <h3 className="guided-section-heading">No action proposed</h3>
+                  <p className="guided-section-note">
+                    These findings have an explicit no-action assessment. That is not a safety
+                    guarantee; check their evidence and any reviewer corrections.
+                  </p>
+                </div>
+                <div className="guided-findings brief-findings">
+                  {model.noAction.map((row) => (
+                    <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
-          <div className="guided-findings brief-findings">
-            {model.noAction.map((row) => (
-              <BriefFinding key={row.finding.record.finding_id} {...rowProps(row)} />
-            ))}
-          </div>
-        </>
+          <p className="brief-detail-empty">Select a finding to read it here.</p>
+        </div>
       )}
 
       <div className="brief-secondary">
