@@ -13,7 +13,10 @@ import json
 import os
 import time
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
+
+from botocore.exceptions import BotoCoreError, ClientError
 
 from backend.shared.clients import DynamoDBClient, DynamoDBTransactionClient, TransactionCanceled
 from backend.shared.retention import review_expires_at, review_is_live
@@ -41,6 +44,32 @@ def request_digest(payload: Any) -> str:
     ).hexdigest()
 
 
+def budget_day(now: float) -> str:
+    return datetime.fromtimestamp(now, UTC).strftime("%Y%m%d")
+
+
+def review_budget_day(review: dict, now: float, table: DynamoDBClient) -> str:
+    """Anchor later paid work to the day the initial review was reserved."""
+    try:
+        claim = table.get_item(
+            {"counterKey": f"operation#{review['reviewId']}#initial"}, consistent=True
+        )
+        day = (claim or {}).get("day")
+        # Older saved reviews can predate stored reservation days.
+        if day is None:
+            created = datetime.fromisoformat(review["createdAt"])
+            if created.tzinfo is None:
+                raise ValueError("review date has no timezone")
+            day = budget_day(created.timestamp())
+        if datetime.strptime(day, "%Y%m%d").replace(tzinfo=UTC).strftime(
+            "%Y%m%d"
+        ) != day or day > budget_day(now):
+            raise ValueError("invalid review budget day")
+    except (BotoCoreError, ClientError, KeyError, TypeError, ValueError, OverflowError):
+        raise AdmissionDenied("admission_unavailable") from None
+    return day
+
+
 def budget_actions(
     review: dict,
     cost: int,
@@ -48,25 +77,38 @@ def budget_actions(
     count_request: bool = True,
     now: float | None = None,
     table_name: str | None = None,
+    day: str | None = None,
 ) -> list[dict]:
     """Conditional updates; append to the transaction containing the operation claim."""
     now = time.time() if now is None else now
-    if not review_is_live(review, now) or cost < 0:
+    if not review_is_live(review, now) or type(cost) is not int or cost <= 0:
         raise AdmissionDenied("review_not_found")
     table_name = table_name or os.environ.get("USAGE_COUNTERS_TABLE_NAME")
     if not table_name:
         raise AdmissionDenied("admission_unavailable")
-    day = datetime.fromtimestamp(now, UTC).strftime("%Y%m%d")
+    today = budget_day(now)
+    day = today if day is None else day
     visitor = review.get("visitorKey", "legacy")
     actions = []
     for key, budget_name, default_budget, count_name, default_count, expiry in _public_scopes(
         review, visitor, day, now
     ):
         budget = positive_setting(budget_name, default_budget)
-        if cost > budget:
+        if cost >= budget:
             raise AdmissionDenied()
-        condition = "(attribute_not_exists(spent) OR spent <= :room)"
-        values = {":zero": 0, ":cost": cost, ":room": budget - cost, ":ttl": expiry}
+        condition = (
+            "attribute_not_exists(counterKey) OR (spent >= :zero AND spent < :room AND #ttl > :now)"
+        )
+        values = {
+            ":zero": 0,
+            ":cost": cost,
+            ":room": budget - cost,
+            ":ttl": expiry,
+            ":now": int(now),
+        }
+        if day != today:
+            # Never recreate an expired accounting period for a review.
+            condition = "spent >= :zero AND spent < :room AND #ttl > :now"
         update = "SET spent = if_not_exists(spent, :zero) + :cost, #ttl = if_not_exists(#ttl, :ttl)"
         if count_request:
             maximum = positive_setting(count_name, default_count)
@@ -135,20 +177,26 @@ def reserve_operation(review: dict, operation: str, payload: Any, cost: int) -> 
     Other callers must serve their saved result or return in-progress.
     """
     table_name = os.environ.get("USAGE_COUNTERS_TABLE_NAME")
-    if not table_name or not review_is_live(review):
+    now = time.time()
+    if not table_name or not review_is_live(review, now):
         raise AdmissionDenied("admission_unavailable")
     key = {"counterKey": f"operation#{review['reviewId']}#{operation}"}
     digest = request_digest(payload)
-    day = datetime.now(UTC).strftime("%Y%m%d")
     table = DynamoDBClient(table_name=table_name)
-    existing = table.get_item(key)
+    try:
+        existing = table.get_item(key, consistent=True)
+    except (BotoCoreError, ClientError):
+        raise AdmissionDenied("admission_unavailable") from None
     if existing:
-        if existing.get("day") != day:
-            raise AdmissionDenied("operation_expired")
         if existing.get("digest") != digest:
             raise AdmissionDenied("operation_conflict")
+        if existing.get("released"):
+            raise AdmissionDenied("operation_released")
+        if not receipt_funding_live(table, existing, now):
+            raise AdmissionDenied("operation_expired")
         return False
-    budget = budget_actions(review, cost)
+    day = budget_day(now) if operation == "initial" else review_budget_day(review, now, table)
+    budget = budget_actions(review, cost, now=now, table_name=table_name, day=day)
     actions = [
         {
             "Put": {
@@ -183,6 +231,35 @@ def reserve_operation(review: dict, operation: str, payload: Any, cost: int) -> 
     return True
 
 
+def receipt_funding_live(table: DynamoDBClient, receipt: dict, now: float) -> bool:
+    ttl = receipt.get("ttl")
+    cost = receipt.get("cost")
+    if (
+        type(ttl) not in (int, Decimal)
+        or not ttl > now
+        or type(cost) not in (int, Decimal)
+        or not cost > 0
+    ):
+        return False
+    day = receipt.get("day")
+    if day is None:
+        # Legacy receipts used the operation TTL before recording a day.
+        return True
+    keys = receipt.get("counterKeys")
+    if not isinstance(keys, list) or len(keys) != 4 or any(not isinstance(k, str) for k in keys):
+        return False
+    if len(set(keys)) != 4:
+        return False
+    try:
+        for key in keys:
+            counter = table.get_item({"counterKey": key}, consistent=True) or {}
+            if counter.get("ttl", 0) <= now or counter.get("spent", 0) < cost:
+                return False
+    except (BotoCoreError, ClientError, TypeError, ArithmeticError):
+        return False
+    return True
+
+
 def release_operation(review_id: str, operation: str) -> bool:
     """Give back a claim's reservation, at most once.
 
@@ -194,41 +271,65 @@ def release_operation(review_id: str, operation: str) -> bool:
     if not table_name:
         return False
     key = {"counterKey": f"operation#{review_id}#{operation}"}
-    claim = DynamoDBClient(table_name=table_name).get_item(key, consistent=True)
-    if not claim or claim.get("released") or "counterKeys" not in claim:
+    try:
+        claim = DynamoDBClient(table_name=table_name).get_item(key, consistent=True)
+    except (BotoCoreError, ClientError):
         return False
-    cost = int(claim.get("cost", 0))
-    request_keys = set(claim.get("requestKeys", []))
+    if not claim or claim.get("released"):
+        return False
+    cost = claim.get("cost")
+    keys = claim.get("counterKeys")
+    request_keys = claim.get("requestKeys", [])
+    if (
+        type(cost) not in (int, Decimal)
+        or not 0 < cost
+        or int(cost) != cost
+        or not isinstance(keys, list)
+        or len(keys) != 4
+        or not isinstance(request_keys, list)
+        or any(not isinstance(key, str) for key in [*keys, *request_keys])
+        or len(set(keys)) != 4
+        or not set(request_keys) <= set(keys)
+    ):
+        return False
+    now = int(time.time())
     actions: list[dict] = [
         {
             "Update": {
                 "TableName": table_name,
                 "Key": key,
                 "UpdateExpression": "SET released = :yes",
-                "ConditionExpression": "attribute_exists(counterKey) AND attribute_not_exists(released)",
-                "ExpressionAttributeValues": {":yes": True},
+                "ConditionExpression": (
+                    "attribute_exists(counterKey) AND attribute_not_exists(released) "
+                    "AND attribute_not_exists(screen_status) AND #ttl > :now AND cost = :cost"
+                ),
+                "ExpressionAttributeNames": {"#ttl": "ttl"},
+                "ExpressionAttributeValues": {":yes": True, ":now": now, ":cost": cost},
             }
         }
     ]
-    for counter in claim["counterKeys"]:
+    for counter in keys:
         update = "SET spent = spent - :cost"
-        values: dict[str, Any] = {":cost": cost}
+        condition = "spent >= :cost AND #ttl > :now"
+        values: dict[str, Any] = {":cost": cost, ":now": now}
         if counter in request_keys:
             update += ", requests = requests - :one"
             values[":one"] = 1
+            condition += " AND requests >= :one"
         actions.append(
             {
                 "Update": {
                     "TableName": table_name,
                     "Key": {"counterKey": counter},
                     "UpdateExpression": update,
-                    "ConditionExpression": "attribute_exists(spent)",
+                    "ConditionExpression": condition,
+                    "ExpressionAttributeNames": {"#ttl": "ttl"},
                     "ExpressionAttributeValues": values,
                 }
             }
         )
     try:
         DynamoDBTransactionClient().transact_write(actions)
-    except TransactionCanceled:
+    except (TransactionCanceled, BotoCoreError, ClientError):
         return False
     return True

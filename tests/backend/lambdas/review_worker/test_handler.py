@@ -521,7 +521,17 @@ def test_ambiguous_screen_timeout_keeps_the_full_reservation(prepared, monkeypat
         raise TimeoutError("synthetic dispatched screening timeout")
 
     monkeypatch.setattr(worker, "screen_review", timeout)
-    assert worker.handler({"review_id": review_id}, None) == {"status": "failed"}
+    assert worker.handler({"review_id": review_id}, None) == {"status": "complete"}
     assert agent_calls == []
     rows = boto3.resource("dynamodb").Table("counters").scan()["Items"]
     assert not any(row.get("released") for row in rows)
+
+
+def test_blocked_summary_publishes_labelled_rules_only_report(prepared, monkeypatch):
+    review_id, _s3, calls, _replies, agent_calls = prepared
+    monkeypatch.setattr(worker, "screen_review", lambda payload: False)
+    assert worker.handler({"review_id": review_id}, None) == {"status": "complete"}
+    quality = dict(calls)["finalize"]["analysis_quality"]
+    assert quality["outcome"] == "rules-only"
+    assert "input_screen_blocked" in quality["reason_codes"]
+    assert agent_calls == []

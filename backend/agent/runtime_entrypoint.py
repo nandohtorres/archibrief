@@ -136,6 +136,7 @@ def _budget_client(payload: dict, client: BedrockReasoningClient) -> BedrockReas
             payload.get("mode") != "deeper"
             and os.environ.get("ARCHIBRIEF_VERIFY_FINDINGS", "false") == "true"
         ),
+        screening_cost_micro_usd=int(row["request_budget"]["screening_cost_micro_usd"]),
     )
     return result
 

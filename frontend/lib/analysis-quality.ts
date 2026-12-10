@@ -53,6 +53,12 @@ export function scopeMessage(scope: NonNullable<ReviewReport["analysis_scope"]>)
 }
 
 export function qualityMessage(quality?: AnalysisQuality): string {
+  if (quality?.reason_codes?.includes("input_screen_blocked")) {
+    return "The input safety check blocked AI analysis. This report contains only the deterministic rule and scanner findings.";
+  }
+  if (quality?.reason_codes?.includes("input_screen_unavailable")) {
+    return "The input safety check could not finish. This report contains only the deterministic rule and scanner findings.";
+  }
   if (quality?.reason_codes?.includes("additional_verification_incomplete")) {
     return "Additional verification checks were incomplete. Findings without a usable verdict were retained and labelled Not independently checked; other valid verdicts still apply.";
   }

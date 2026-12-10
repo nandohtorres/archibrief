@@ -283,6 +283,7 @@ def handler(event: dict, context: object) -> dict:
         # does not prove nothing was sent.
         model_outcome = "not_invoked"
         budget_reason = None
+        screen_reason = None
         runtime_payload = None
         budget_fallback = False
         if agent_wait is not None:
@@ -332,13 +333,17 @@ def handler(event: dict, context: object) -> dict:
                 paid_started = True
                 try:
                     allowed = screen_review(runtime_payload)
-                except Exception:  # noqa: BLE001 - ambiguous screening fails, never retries or certifies
-                    return _fail(table, review_id, "input_screen_unavailable")
-                state["ingest"]["guardrails_decisions"] = [
-                    {"stage": "pre_retrieval", "allowed": allowed}
-                ]
+                except Exception:  # noqa: BLE001 - no reasoning without a completed screen
+                    allowed = False
+                    screen_reason = "input_screen_unavailable"
+                else:
+                    state["ingest"]["guardrails_decisions"] = [
+                        {"stage": "pre_retrieval", "allowed": allowed}
+                    ]
                 if not allowed:
-                    return _fail(table, review_id, "input_blocked")
+                    budget_fallback = model_unavailable = True
+                    screen_reason = screen_reason or "input_screen_blocked"
+                    agent = {"status": "complete", "findings": rules["findings"]}
         if not budget_fallback:
             try:
                 agent_wait = _agent_read_timeout(context)
@@ -391,6 +396,10 @@ def handler(event: dict, context: object) -> dict:
         )
         if budget_reason:
             quality["reason_codes"].append("request_budget_exceeded")
+        if screen_reason:
+            quality["outcome"] = "rules-only"
+            quality["reason_codes"].remove("model_unavailable")
+            quality["reason_codes"].append(screen_reason)
         if agent.get("retrieval_omitted_count"):
             quality["reason_codes"].append("evidence_budget_limited")
         verification = agent.get("additional_verification")

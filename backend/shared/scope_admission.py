@@ -15,7 +15,12 @@ from decimal import Decimal
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from backend.shared.admission import AdmissionDenied, positive_setting, request_digest
+from backend.shared.admission import (
+    AdmissionDenied,
+    positive_setting,
+    receipt_funding_live,
+    request_digest,
+)
 from backend.shared.clients import DynamoDBClient
 from backend.shared.model_request_budget import (
     MAX_REQUEST_BYTES,
@@ -347,6 +352,7 @@ def check_paid_scope(state: dict, *clients: object) -> None:
     row = _read_operation(_key(context.review_id, context.operation))
     if (
         not _valid_admission(row, context.review_id, context.operation, int(time.time()))
+        or (row.get("day") is not None and not receipt_funding_live(_table(), row, time.time()))
         or row.get("screen_status") != "allowed"
         or context.expires_at <= time.time()
         or row.get("runtime_payload_sha256") != context.payload_sha256
@@ -376,6 +382,7 @@ def authorize_payload(payload: dict) -> PaidScopeContext:
         raise AdmissionDenied("scope_manifest_required")
     if (
         not _valid_admission(row, rid, operation, now)
+        or (row.get("day") is not None and not receipt_funding_live(_table(), row, now))
         or admitted.get("prepared_job_id") != ref["job_id"]
         or row.get("runtime_payload_sha256") != digest
     ):
@@ -407,6 +414,8 @@ def operation_reservation(payload: dict) -> int:
 
 
 def checked_request_envelope(payload: dict, *, screened: bool = True) -> dict:
+    from backend.shared.screening_budget import review_screen_cost
+
     context = authorize_payload(payload)
     row = _read_operation(_key(context.review_id, context.operation))
     envelope = row.get("request_budget")
@@ -421,7 +430,9 @@ def checked_request_envelope(payload: dict, *, screened: bool = True) -> dict:
         or not _integer(envelope.get("request_bound_bytes"))
         or not 0 < envelope["request_bound_bytes"] <= MAX_REQUEST_BYTES
         or not _integer(envelope.get("cost_bound_micro_usd"))
-        or not 0 < envelope["cost_bound_micro_usd"] <= row["cost"]
+        or not 0 < envelope["cost_bound_micro_usd"] < row["cost"]
+        or envelope.get("screening_cost_micro_usd") != review_screen_cost(payload)
+        or not 0 < envelope["screening_cost_micro_usd"] < envelope["cost_bound_micro_usd"]
         or not _integer(envelope.get("input_token_bound"))
         or envelope["input_token_bound"] <= 0
         or not _integer(row.get("analysis_deadline"))

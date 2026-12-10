@@ -20,6 +20,7 @@ from backend.shared.model_request_budget import (
     request_utf8_bytes,
     structured_request,
 )
+from backend.shared.screening_budget import review_screen_cost
 
 
 def generation_request(payload: dict, chunks: list[dict]) -> dict:
@@ -61,10 +62,13 @@ def prepare_envelope(payload: dict, token_client: object, reservation: int) -> d
     # plus boundary slack. Recount the exact assembled request at generation.
     token_bound = fixed_tokens + allowance + 64
     other = 10000 if deep else 20000
+    screening = review_screen_cost(payload)
     cost_bound = (
-        generation_cost_micro_usd(token_bound, fixed["inferenceConfig"]["maxTokens"]) + other
+        generation_cost_micro_usd(token_bound, fixed["inferenceConfig"]["maxTokens"])
+        + other
+        + screening
     )
-    if cost_bound > reservation:
+    if cost_bound >= reservation:
         print(
             json.dumps(
                 {
@@ -85,4 +89,5 @@ def prepare_envelope(payload: dict, token_client: object, reservation: int) -> d
         "request_bound_bytes": byte_bound,
         "input_token_bound": token_bound,
         "cost_bound_micro_usd": cost_bound,
+        "screening_cost_micro_usd": screening,
     }

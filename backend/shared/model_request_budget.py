@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 REQUEST_MEASUREMENT_VERSION = "converse-request-json@1"
-POLICY_VERSION = "review-request-budget@2026-11-16"
+POLICY_VERSION = "review-request-budget@2026-12-09"
 MAX_REQUEST_BYTES = 86 * 1024
 MAX_EVIDENCE_BYTES = 42 * 1024
 DEEPER_EVIDENCE_BYTES = 20 * 1024
@@ -52,15 +52,19 @@ def structured_request(
     }
 
 
-def count_input_tokens(client: Any, request: dict) -> int:
+def count_input_tokens(
+    client: Any, request: dict, *, foundation_model_id: str | None = None
+) -> int:
     """Bedrock's unbilled CountTokens, covering system, messages and tool schema."""
-    if request.get("modelId") != MODEL_ID:
-        raise RequestBudgetExceeded("unsupported_budget_model")
+    if foundation_model_id is None:
+        if request.get("modelId") != MODEL_ID:
+            raise RequestBudgetExceeded("unsupported_budget_model")
+        foundation_model_id = COUNT_MODEL_ID
     try:
         result = client.count_tokens(
             # CountTokens targets the underlying foundation model, not the
             # cross-region inference profile used by Converse generation.
-            modelId=COUNT_MODEL_ID,
+            modelId=foundation_model_id,
             input={"converse": {k: request[k] for k in ("system", "messages", "toolConfig")}},
         )
     except Exception as exc:
@@ -98,6 +102,7 @@ class GenerationBudget:
     deadline: float
     clock: Any = time.monotonic
     verification_enabled: bool = False
+    screening_cost_micro_usd: int = 0
     reserved_generation: int = field(default=0, init=False)
     dispatched: int = field(default=0, init=False)
     reserved_output_tokens: int = field(default=0, init=False)
@@ -109,7 +114,8 @@ class GenerationBudget:
 
     @property
     def other_allowance(self) -> int:
-        return 10000 if self.operation.startswith("deeper:") else 20000
+        overhead = 10000 if self.operation.startswith("deeper:") else 20000
+        return overhead + self.screening_cost_micro_usd
 
     def check_deadline(self) -> None:
         if self.clock() >= self.deadline:
@@ -138,7 +144,7 @@ class GenerationBudget:
             raise RequestBudgetExceeded("analysis_output_limit_exceeded")
         count = count_input_tokens(client, request)
         cost = generation_cost_micro_usd(count, tokens)
-        if cost + self.reserved_generation + self.other_allowance > self.reservation:
+        if cost + self.reserved_generation + self.other_allowance >= self.reservation:
             raise RequestBudgetExceeded("analysis_cost_limit_exceeded")
         if self.clock() >= self.deadline:
             raise RequestBudgetExceeded("analysis_dispatch_limit")

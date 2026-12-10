@@ -2,6 +2,7 @@
 
 import json
 import time
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import boto3
@@ -102,6 +103,7 @@ def env(monkeypatch):
             Item={
                 "reviewId": "r1",
                 "status": "complete",
+                "createdAt": datetime.now(UTC).isoformat(),
                 "ttl": int(time.time()) + 86400,
                 "reportS3Key": "reports/r1/evidence-ledger.json",
                 "archiveSha256": "a" * 64,
