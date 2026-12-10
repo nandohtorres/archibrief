@@ -11,7 +11,7 @@ ArchiBrief combines static Terraform checks with a workload brief and retrieved 
 
 ## Status
 
-**Accuracy checkpoint (2026-11-16):** The first accuracy repairs (PR #68) cut false claims from 5.2 to 3.2 per review and unsafe fixes from 1.0 to 0 on the development cases, but Critical/High recall fell (31/31 to 28/31; held-out 10/12 to 8/12). PR #69 added five deterministic rules for explicit high-risk settings; they are live but not yet re-measured. R1 is the last scored round. See [current status](docs/current-status.md).
+**Accuracy checkpoint (2026-12-10):** R2 re-ran the R1 cases on the current build. Development Critical/High recall rose from 28/31 to 29/31 (baseline 31/31) and false claims fell from 3.2 to 2.6 per review, with no unsafe fixes. Held-out Critical/High reached 12/12 (R1 8/12), but those extra catches came from deterministic rules added after the earlier misses, so a fresh held-out set is still needed. The main remaining loss is correct findings moved to Unable to verify over quote mismatches. See [current status](docs/current-status.md).
 
 **Redesigned (2026-12-09):** the site and the review page now lead with the findings (PRs #88 and #89, [ADR-0064](docs/adr/0064-review-page-and-site-redesign.md)). Each finding's card shows where it sits on the architecture map, and a "Read as" switch changes between the Engineer and Stakeholder views. Frontend only; the review engine is unchanged.
 
@@ -54,16 +54,16 @@ The [engineering case study](docs/case-study.md) explains the tradeoffs, a repor
 
 ## Stack
 
-| Layer | Implementation |
-|---|---|
-| UI | Next.js, React, TypeScript; static export to S3/CloudFront |
-| Orchestration | API Gateway REST API with AWS WAF, Lambda, Step Functions |
-| Static review | Python, python-hcl2, Trivy, custom deterministic rules |
-| Reasoning | LangGraph on Bedrock AgentCore; Bedrock Claude, Guardrails |
-| Retrieval | Titan V2 embeddings, S3 Vectors, lexical companion index |
-| Storage | S3, DynamoDB |
-| Infrastructure | Terraform modules in `infra/` |
-| Verification | pytest/moto, Vitest, Playwright; `.github/workflows/ci.yml` |
+| Layer          | Implementation                                              |
+| -------------- | ----------------------------------------------------------- |
+| UI             | Next.js, React, TypeScript; static export to S3/CloudFront  |
+| Orchestration  | API Gateway REST API with AWS WAF, Lambda, Step Functions   |
+| Static review  | Python, python-hcl2, Trivy, custom deterministic rules      |
+| Reasoning      | LangGraph on Bedrock AgentCore; Bedrock Claude, Guardrails  |
+| Retrieval      | Titan V2 embeddings, S3 Vectors, lexical companion index    |
+| Storage        | S3, DynamoDB                                                |
+| Infrastructure | Terraform modules in `infra/`                               |
+| Verification   | pytest/moto, Vitest, Playwright; `.github/workflows/ci.yml` |
 
 ## Local development
 
@@ -116,16 +116,16 @@ These screenshots and the GIF are from 2026-11-16 and predate the December 2026 
 
 ![Opening a demo review: landing, demo cards, report, architecture diagram, reviewer note, Stakeholder Brief and chat](docs/screenshots/demo.gif)
 
-| | |
-|---|---|
-| ![Landing page](docs/screenshots/01-landing.png) | ![Three demo reviews of real public code](docs/screenshots/02-demo-cards.png) |
-| **Landing (before the redesign).** The live homepage now reads: "See your AWS architecture the way an attacker would, then fix it with evidence." | **Real demos.** Three reviews of real public Terraform, checked by hand. |
-| ![Architecture diagram drawn from the code](docs/screenshots/03-diagram.png) | ![A finding with a reviewer note](docs/screenshots/04-reviewer-note.png) |
-| **Diagram.** Drawn from the code without a model; each finding sits on the resource it names. | **Evidence.** Each finding shows its evidence, confidence and source; the hand check's note marks one the model got wrong. |
-| ![Stakeholder Brief with a reviewer correction](docs/screenshots/05-stakeholder.png) | ![Report chat with cited answers](docs/screenshots/06-chat.png) |
-| **Stakeholder Brief.** The same findings in plain language: Risk, Work proposed, Helps prevent and Still exposed, with commitment tiers instead of price estimates. | **Chat.** Answers cite this review's findings or AWS guidance. Runs on Claude Sonnet 4.6 on Amazon Bedrock. |
-| ![Phone layout, dark theme](docs/screenshots/07-phone.png) | |
-| **Phone, dark theme.** | |
+|                                                                                                                                                                     |                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| ![Landing page](docs/screenshots/01-landing.png)                                                                                                                    | ![Three demo reviews of real public code](docs/screenshots/02-demo-cards.png)                                              |
+| **Landing (before the redesign).** The live homepage now reads: "See your AWS architecture the way an attacker would, then fix it with evidence."                   | **Real demos.** Three reviews of real public Terraform, checked by hand.                                                   |
+| ![Architecture diagram drawn from the code](docs/screenshots/03-diagram.png)                                                                                        | ![A finding with a reviewer note](docs/screenshots/04-reviewer-note.png)                                                   |
+| **Diagram.** Drawn from the code without a model; each finding sits on the resource it names.                                                                       | **Evidence.** Each finding shows its evidence, confidence and source; the hand check's note marks one the model got wrong. |
+| ![Stakeholder Brief with a reviewer correction](docs/screenshots/05-stakeholder.png)                                                                                | ![Report chat with cited answers](docs/screenshots/06-chat.png)                                                            |
+| **Stakeholder Brief.** The same findings in plain language: Risk, Work proposed, Helps prevent and Still exposed, with commitment tiers instead of price estimates. | **Chat.** Answers cite this review's findings or AWS guidance. Runs on Claude Sonnet 4.6 on Amazon Bedrock.                |
+| ![Phone layout, dark theme](docs/screenshots/07-phone.png)                                                                                                          |                                                                                                                            |
+| **Phone, dark theme.**                                                                                                                                              |                                                                                                                            |
 
 ## Repository map
 
