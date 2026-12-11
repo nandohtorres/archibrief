@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { COMPARISON_LABEL } from "../lib/stakeholder-brief";
 import { LIVE_URL } from "../playwright.config";
 
 const bank = `${LIVE_URL}/?demo=breach-pattern`;
@@ -158,7 +159,7 @@ for (const { width, height, colorScheme } of [
       "Still exposed",
       "Location of this finding",
     ]);
-    await expect(card.getByRole("heading", { name: "In farm terms" })).toHaveCount(0);
+    await expect(card.getByRole("heading", { name: COMPARISON_LABEL })).toHaveCount(0);
     await expect(card.locator(".brief-source")).toContainText("Hand-written plain summary");
     await expect(card.locator(".brief-story-section").nth(2)).toContainText(
       "Not stated in this summary.",

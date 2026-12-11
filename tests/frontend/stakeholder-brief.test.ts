@@ -19,6 +19,7 @@ import { hasMoney } from "../../frontend/lib/money-policy";
 import {
   AMOUNT_PLACEHOLDER,
   BRIEF_ENTRIES,
+  COMPARISON_LABEL,
   PRESENTATION_VERSION,
   TIER_LABELS,
   briefCardFor,
@@ -290,6 +291,29 @@ describe("Stakeholder Brief catalog", () => {
     ]);
   });
 
+  // One comparison world (hotel, 2026-12-11; ADR-0064). Fails if farm
+  // wording returns to any comparison, picture or protection job shown.
+  it("keeps every shown comparison in the hotel world", () => {
+    const farm = /\b(farm|farmhand|barn|herd|milking|pens?|field|county)\b/i;
+    const shown = [
+      COMPARISON_LABEL,
+      ...Object.values(BRIEF_ENTRIES).map((entry) => entry.analogy ?? ""),
+      ...SCENE_KEYS.flatMap((key) =>
+        [SCENES[key].plans, SCENES[key].proposed].flatMap((panel) => [
+          panel.caption,
+          ...panel.items.map((item) => item.label),
+        ]),
+      ),
+      ...protectionJobs(buildBrief(report([]))).flatMap((job) => [
+        job.name,
+        job.job,
+        job.status,
+      ]),
+    ];
+    for (const text of shown) expect(text).not.toMatch(farm);
+    expect(COMPARISON_LABEL).toBe("In hotel terms");
+  });
+
   it("states what the evidence shows for every concern", () => {
     for (const concern of Object.keys(BRIEF_ENTRIES)) {
       expect(
@@ -327,7 +351,7 @@ describe("Stakeholder Brief catalog", () => {
     }
   });
 
-  it("keeps the web firewall to the customer entrance", () => {
+  it("keeps the web firewall to the main entrance", () => {
     const waf = BRIEF_ENTRIES.cloudfront_waf;
     expect(waf.stillExposed).toMatch(/doesn't come through this entrance/);
     expect(JSON.stringify(BRIEF_ENTRIES)).not.toMatch(/stronger fence/i);

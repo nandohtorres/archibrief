@@ -9,6 +9,7 @@ import {
   briefCardFor,
   briefCardSections,
   cardTitle,
+  COMPARISON_LABEL,
   TIER_LABELS,
   TIER_LEGEND,
 } from "@/lib/stakeholder-brief";
@@ -138,7 +139,7 @@ export function LandingIntro({ example, sampleLoading, onOpenSample, demos }: La
                 <p>{risk.text}</p>
                 {risk.analogy && (
                   <div className="plain-terms">
-                    <strong>In farm terms</strong>
+                    <strong>{COMPARISON_LABEL}</strong>
                     <p>{risk.analogy}</p>
                   </div>
                 )}

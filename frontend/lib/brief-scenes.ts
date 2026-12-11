@@ -1,4 +1,4 @@
-// Farm pictures for the Stakeholder Brief (ADR-0062), as data. Each scene
+// Hotel pictures for the Stakeholder Brief (ADR-0062), as data. Each scene
 // has two labeled panels: what the submitted plans show, and the proposed
 // change. Anything the review could not confirm (a route, a control kept
 // outside the code) is marked unknown and drawn dashed with a "?", never
@@ -38,45 +38,45 @@ export const SCENES: Record<SceneKey, Scene> = {
   "gate-rule": {
     plans: {
       items: [
-        { kind: "road", y: 100, label: "public road" },
+        { kind: "road", y: 100, label: "street" },
         { kind: "building", x: 120, y: 18, label: "service" },
         { kind: "gate", x: 70, y: 46, label: "rule: anyone" },
-        { kind: "route", x1: 40, y1: 98, x2: 70, y2: 64, label: "road to gate?", unknown: true },
+        { kind: "route", x1: 40, y1: 98, x2: 70, y2: 64, label: "path to door?", unknown: true },
       ],
-      caption: "The gate's rule lets anyone knock. Whether a road reaches it was not confirmed.",
+      caption: "The door's rule lets anyone knock. Whether a path reaches it was not confirmed.",
     },
     proposed: {
       items: [
-        { kind: "road", y: 100, label: "public road" },
+        { kind: "road", y: 100, label: "street" },
         { kind: "building", x: 120, y: 18, label: "service" },
         { kind: "gate", x: 70, y: 46, label: "rule: named only" },
       ],
-      caption: "The rule names who may knock. Other gates are not changed by this.",
+      caption: "The rule names who may knock. Other doors are not changed by this.",
     },
   },
   "missing-latch": {
     plans: {
       items: [
-        { kind: "building", x: 70, y: 18, label: "feed store" },
-        { kind: "tag", x: 20, y: 78, label: "latch 1" },
-        { kind: "tag", x: 110, y: 78, label: "latch 2 not shown", unknown: true },
+        { kind: "building", x: 70, y: 18, label: "storeroom" },
+        { kind: "tag", x: 20, y: 78, label: "lock 1" },
+        { kind: "tag", x: 110, y: 78, label: "lock 2 not shown", unknown: true },
       ],
       caption:
-        "The plans don't show the second latch fitted. Other locks were not shown to be open.",
+        "The plans don't show the second lock fitted. Other locks were not shown to be open.",
     },
     proposed: {
       items: [
-        { kind: "building", x: 70, y: 18, label: "feed store" },
-        { kind: "tag", x: 20, y: 78, label: "latch 1" },
-        { kind: "tag", x: 110, y: 78, label: "latch 2" },
+        { kind: "building", x: 70, y: 18, label: "storeroom" },
+        { kind: "tag", x: 20, y: 78, label: "lock 1" },
+        { kind: "tag", x: 110, y: 78, label: "lock 2" },
       ],
-      caption: "Both latches in place. People with keys still get in.",
+      caption: "Both locks in place. People with keys still get in.",
     },
   },
   "open-store": {
     plans: {
       items: [
-        { kind: "building", x: 70, y: 14, label: "feed store" },
+        { kind: "building", x: 70, y: 14, label: "storeroom" },
         { kind: "tag", x: 50, y: 74, label: "sign: anyone may enter" },
       ],
       caption:
@@ -84,7 +84,7 @@ export const SCENES: Record<SceneKey, Scene> = {
     },
     proposed: {
       items: [
-        { kind: "building", x: 70, y: 14, label: "feed store" },
+        { kind: "building", x: 70, y: 14, label: "storeroom" },
         { kind: "tag", x: 50, y: 74, label: "sign: named staff only" },
       ],
       caption: "Only named people and services may enter.",
@@ -93,35 +93,35 @@ export const SCENES: Record<SceneKey, Scene> = {
   "listed-address": {
     plans: {
       items: [
-        { kind: "road", y: 100, label: "public road" },
-        { kind: "building", x: 110, y: 14, label: "barn" },
-        { kind: "tag", x: 20, y: 34, label: "on the road map" },
-        { kind: "route", x1: 60, y1: 98, x2: 120, y2: 64, label: "fences?", unknown: true },
+        { kind: "road", y: 100, label: "street" },
+        { kind: "building", x: 110, y: 14, label: "records office" },
+        { kind: "tag", x: 20, y: 34, label: "door on the street" },
+        { kind: "route", x1: 60, y1: 98, x2: 120, y2: 64, label: "locked?", unknown: true },
       ],
-      caption: "The barn has a public address. Whether fences stop visitors was not confirmed.",
+      caption: "The office has a street door. Whether it is locked was not confirmed.",
     },
     proposed: {
       items: [
-        { kind: "road", y: 100, label: "public road" },
-        { kind: "building", x: 110, y: 14, label: "barn" },
-        { kind: "tag", x: 20, y: 34, label: "farm lane only" },
+        { kind: "road", y: 100, label: "street" },
+        { kind: "building", x: 110, y: 14, label: "records office" },
+        { kind: "tag", x: 20, y: 34, label: "inside hallways only" },
       ],
-      caption: "Reached only from inside the farm.",
+      caption: "Reached only from inside the hotel.",
     },
   },
   "entrance-check": {
     plans: {
       items: [
-        { kind: "road", y: 100, label: "customers' road" },
-        { kind: "building", x: 110, y: 10, label: "shop" },
-        { kind: "gate", x: 60, y: 50, label: "customer entrance" },
+        { kind: "road", y: 100, label: "street" },
+        { kind: "building", x: 110, y: 10, label: "hotel" },
+        { kind: "gate", x: 60, y: 50, label: "main entrance" },
       ],
-      caption: "Customers come through the entrance. No checkpoint is in the plans.",
+      caption: "Guests come through the entrance. No checkpoint is in the plans.",
     },
     proposed: {
       items: [
-        { kind: "road", y: 100, label: "customers' road" },
-        { kind: "building", x: 110, y: 10, label: "shop" },
+        { kind: "road", y: 100, label: "street" },
+        { kind: "building", x: 110, y: 10, label: "hotel" },
         { kind: "check", x: 60, y: 50, label: "checkpoint here only" },
       ],
       caption: "Requests screened at this entrance. Other ways in are not covered.",
@@ -130,14 +130,14 @@ export const SCENES: Record<SceneKey, Scene> = {
   logbook: {
     plans: {
       items: [
-        { kind: "gate", x: 30, y: 40, label: "gate" },
+        { kind: "gate", x: 30, y: 40, label: "desk" },
         { kind: "book", x: 120, y: 40, label: "logbook?", unknown: true },
       ],
       caption: "No logbook in the plans. One may be kept elsewhere; confirm first.",
     },
     proposed: {
       items: [
-        { kind: "gate", x: 30, y: 40, label: "gate" },
+        { kind: "gate", x: 30, y: 40, label: "desk" },
         { kind: "book", x: 120, y: 40, label: "logbook" },
       ],
       caption: "A record of who came through. It records; it does not block.",
@@ -156,28 +156,28 @@ export const SCENES: Record<SceneKey, Scene> = {
   "key-list": {
     plans: {
       items: [
-        { kind: "building", x: 110, y: 14, label: "farm" },
-        { kind: "tag", x: 14, y: 50, label: "skeleton key" },
+        { kind: "building", x: 110, y: 14, label: "hotel" },
+        { kind: "tag", x: 14, y: 50, label: "master key" },
       ],
       caption: "One key opens far more rooms than the job needs. Other rules may still limit it.",
     },
     proposed: {
       items: [
-        { kind: "building", x: 110, y: 14, label: "farm" },
-        { kind: "tag", x: 14, y: 50, label: "one key per room" },
+        { kind: "building", x: 110, y: 14, label: "hotel" },
+        { kind: "tag", x: 14, y: 50, label: "card for own rooms" },
       ],
-      caption: "Each room has its own key, held only by the people who work there.",
+      caption: "Each key card opens only the rooms that person's job needs.",
     },
   },
-  "standby-barn": {
+  "standby-site": {
     plans: {
-      items: [{ kind: "building", x: 30, y: 24, label: "field A" }],
+      items: [{ kind: "building", x: 30, y: 24, label: "building A" }],
       caption: "Only one place shown in the plans.",
     },
     proposed: {
       items: [
-        { kind: "building", x: 14, y: 24, label: "field A" },
-        { kind: "building", x: 110, y: 24, label: "field B (standby)" },
+        { kind: "building", x: 14, y: 24, label: "building A" },
+        { kind: "building", x: 110, y: 24, label: "building B (standby)" },
       ],
       caption: "A second place can take over. It copies mistakes too; it is not a backup.",
     },
@@ -195,18 +195,18 @@ export const SCENES: Record<SceneKey, Scene> = {
   "removal-interlock": {
     plans: {
       items: [
-        { kind: "building", x: 20, y: 24, label: "barn" },
-        { kind: "tag", x: 110, y: 50, label: "remove switch" },
+        { kind: "building", x: 20, y: 24, label: "register" },
+        { kind: "tag", x: 110, y: 50, label: "shred order" },
       ],
       caption:
-        "No interlock shown in the plans. If there is none, one mistaken switch could remove the barn.",
+        "No second sign-off shown in the plans. If there is none, one mistaken order could shred the register.",
     },
     proposed: {
       items: [
-        { kind: "building", x: 20, y: 24, label: "barn" },
-        { kind: "check", x: 110, y: 40, label: "interlock" },
+        { kind: "building", x: 20, y: 24, label: "register" },
+        { kind: "check", x: 110, y: 40, label: "second sign-off" },
       ],
-      caption: "Removal becomes deliberate. Not a spare barn.",
+      caption: "Shredding becomes deliberate. Not a spare copy.",
     },
   },
   "order-intake": {
@@ -215,7 +215,7 @@ export const SCENES: Record<SceneKey, Scene> = {
         { kind: "stack", x: 20, y: 26, label: "orders" },
         { kind: "building", x: 120, y: 24, label: "no own limit" },
       ],
-      caption: "Orders are taken as they come, up to the county-wide cap only.",
+      caption: "Orders are taken as they come, up to the hotel-wide cap only.",
     },
     proposed: {
       items: [
@@ -241,26 +241,26 @@ export const SCENES: Record<SceneKey, Scene> = {
       caption: "No seal shown in the plans. If there is none, a copy taken away could be read.",
     },
     proposed: {
-      items: [{ kind: "book", x: 75, y: 30, label: "sealed cabinet", sealed: true }],
+      items: [{ kind: "book", x: 75, y: 30, label: "sealed files", sealed: true }],
       caption: "Copies are unreadable. People allowed at the desk can still read.",
     },
   },
   "covered-transport": {
     plans: {
       items: [
-        { kind: "building", x: 10, y: 24, label: "barn" },
-        { kind: "building", x: 130, y: 24, label: "office" },
-        { kind: "route", x1: 70, y1: 50, x2: 130, y2: 50, label: "open cart" },
+        { kind: "building", x: 10, y: 24, label: "front desk" },
+        { kind: "building", x: 130, y: 24, label: "back office" },
+        { kind: "route", x1: 70, y1: 50, x2: 130, y2: 50, label: "open folder" },
       ],
-      caption: "Records travel uncovered.",
+      caption: "Records travel unsealed.",
     },
     proposed: {
       items: [
-        { kind: "building", x: 10, y: 24, label: "barn" },
-        { kind: "building", x: 130, y: 24, label: "office" },
-        { kind: "route", x1: 70, y1: 50, x2: 130, y2: 50, label: "covered cart" },
+        { kind: "building", x: 10, y: 24, label: "front desk" },
+        { kind: "building", x: 130, y: 24, label: "back office" },
+        { kind: "route", x1: 70, y1: 50, x2: 130, y2: 50, label: "sealed envelope" },
       ],
-      caption: "Covered on the way. Not a check on who receives them.",
+      caption: "Sealed on the way. Not a check on who receives them.",
     },
   },
 };

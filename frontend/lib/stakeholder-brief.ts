@@ -41,6 +41,10 @@ export const TIER_EXPLANATIONS: Record<Tier, string> = {
     "The evidence does not support a typical size yet. Someone who knows the system needs to scope it.",
 };
 
+// Heading over every everyday comparison (screen, landing example and HTML
+// export). Changing the comparison world is this one line plus the catalog.
+export const COMPARISON_LABEL = "In hotel terms";
+
 export const SAFETY_SENTENCE =
   "These changes reduce specific risks. They do not make the system completely safe.";
 
@@ -53,7 +57,7 @@ export type SceneKey =
   | "logbook"
   | "sealed-logbook"
   | "key-list"
-  | "standby-barn"
+  | "standby-site"
   | "dated-copies"
   | "removal-interlock"
   | "order-intake"
@@ -71,8 +75,9 @@ export type Principle =
 
 export interface BriefEntry {
   title: string;
-  // One or two sentences, farm world. null: no fair comparison exists, so
-  // the card is plain words only.
+  // One or two sentences, hotel world (cloud-to-hotel mapping table in
+  // docs/adr/0064-review-page-and-site-redesign.md). null: no fair
+  // comparison exists, so the card is plain words only.
   analogy: string | null;
   scene: SceneKey | null;
   risk: string;
@@ -154,7 +159,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   s3_public_access: {
     title: "The plans don't show all of a storage bucket's public-access blocks turned on",
     analogy:
-      "The plans don't show the feed store's second latch fitted, the one that stops it being propped open to the road by mistake. Other locks may still hold.",
+      "The plans don't show the storeroom's second lock fitted, the one that stops it being propped open to the street by mistake. Other locks may still hold.",
     scene: "missing-latch",
     risk: "The plans don't show all four of AWS's public-access blocks turned on for this bucket. If they are really off, one later permission mistake could make its files public. An account-wide block, which the code doesn't show, may already cover it. We did not find that the files are public now.",
     work: "Confirm whether an account-wide block applies. If not, turn on the bucket's public-access blocks and check that no intended public sharing depends on them being off.",
@@ -170,7 +175,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   s3_public_policy: {
     title: "A storage bucket's policy is written to let anyone in",
     analogy:
-      "A sign on the feed store door says anyone may come in. The plans say so; another lock may override the sign, and we did not check who has walked in.",
+      "A sign on the storeroom door says anyone may come in. The plans say so; another lock may override the sign, and we did not check who has walked in.",
     scene: "open-store",
     risk: "The bucket policy in the plans allows some actions to anyone, with no condition limiting who. Unless another setting blocks it, such as an account-wide public-access block the code doesn't show, whoever finds the bucket could do what the policy allows.",
     work: "Remove the public permission and grant access only to the people and services that need it.",
@@ -183,7 +188,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   sg_open_ingress: {
     title: "A firewall rule lets the whole internet reach sensitive ports",
     analogy:
-      "The rule on a service gate says visitors from any address may knock. We have not confirmed whether there is a usable road to that gate.",
+      "The rule on a service door says visitors from any address may knock. We have not confirmed whether there is a usable path to that door.",
     scene: "gate-rule",
     risk: "A firewall rule in the plans allows the whole internet to reach database or admin ports. Whether anything can really be reached also depends on what the rule is attached to and on network routes, which this check doesn't follow. Automated scanners try such ports constantly.",
     work: "Limit those ports to your own network or the specific services that need them, and check that legitimate users keep access.",
@@ -196,7 +201,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   sg_admin_ingress: {
     title: "A firewall rule opens remote admin login to the whole internet",
     analogy:
-      "The staff gate is set to let anyone knock. We haven't confirmed whether outsiders can reach it.",
+      "The staff door is set to let anyone knock. We haven't confirmed whether outsiders can reach it.",
     scene: "gate-rule",
     risk: "A firewall rule in the plans opens remote administration (SSH or RDP) to the whole internet. If the rule is attached to a reachable server, attackers can try passwords and known flaws on it; they do this all day. Routing and whether a server is listening were not checked.",
     work: "Close the open rule and give staff a controlled way in, such as AWS Systems Manager Session Manager, then confirm they still have access.",
@@ -209,7 +214,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   subnet_public_ip: {
     title: "New servers in a network get a public address by default",
     analogy:
-      "Every new barn built in this field gets its own address on the public road, unless someone remembers to say otherwise.",
+      "Every new room built in this wing gets its own door onto the street, unless someone remembers to say otherwise.",
     scene: "listed-address",
     risk: "This is a default for servers launched later, not proof that one is exposed now. A server meant to be internal could get a public address without anyone choosing it; whether it is then reachable depends on other network rules.",
     work: "Turn the default off and give public addresses only to the servers that need one.",
@@ -223,7 +228,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   rds_public: {
     title: "The database is set to have a public internet address",
     analogy:
-      "The herd's barn is listed on the public road's map. The fences may still keep visitors out; the listing makes it easier to try.",
+      "The guest-records office has a door onto the street. It may still be locked; the street door makes it easier to try.",
     scene: "listed-address",
     risk: "The plans give the database a public address. Other network controls may still block outside access; we did not confirm either way.",
     work: "Make the database private, reach it only from inside the network, and check every application that connects to it.",
@@ -238,8 +243,8 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   rds_multi_az: {
     title: "The plans don't show a standby copy of the database in a second location",
     analogy:
-      "The plans show the milking done in one barn, with no standby barn in another field. A standby could keep things going if the first barn is cut off.",
-    scene: "standby-barn",
+      "The plans show every booking handled at one front desk, with no standby desk in a second building. A standby could keep bookings going if the first desk is cut off.",
+    scene: "standby-site",
     risk: "The plans don't show Multi-AZ turned on for this database. If it really runs in one Availability Zone, a problem in that data center could take the database, and the applications that use it, down until AWS recovers it.",
     work: "Confirm how the database runs today. If it has no standby, turn on a managed standby in a second Availability Zone, plan the switch-over, and test a failover.",
     prevents: "A long database outage when one data center fails.",
@@ -253,8 +258,8 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   placement_single_az: {
     title: "Several copies of a part of the system share one location",
     analogy:
-      "The herd is split into several pens, but all the pens are in the same field. If that field floods, every pen is affected.",
-    scene: "standby-barn",
+      "The front desk has several clerks, but they all work in the same lobby. If that lobby floods, every clerk is affected.",
+    scene: "standby-site",
     risk: "The plans place several instances in one Availability Zone, so one zone failure could affect them all. Having several copies alone doesn't spread the risk.",
     work: "Spread the intended copies across Availability Zones and test that the system keeps working when one zone is lost.",
     prevents: "One data-center failure taking out every copy at once.",
@@ -267,7 +272,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   dynamodb_pitr: {
     title: "The plans don't show a way to rewind a table to before a mistake",
     analogy:
-      "The plans show the herd records kept in one book with no dated copies. If a page is spoiled, there may be no earlier version to go back to.",
+      "The plans show the guest register kept in one book with no dated copies. If a page is spoiled, there may be no earlier version to go back to.",
     scene: "dated-copies",
     risk: "Point-in-time recovery isn't shown turned on in the plans. If it is really off, a bad release or script that corrupts the table could not be undone that way. Other backups, such as AWS Backup plans set up outside this code, were not reviewed.",
     work: "Confirm what recovery the table has. If none covers this, turn on point-in-time recovery, which keeps up to 35 days of restorable history, and practise a restore.",
@@ -280,7 +285,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   s3_versioning: {
     title: "The plans don't show earlier versions of files being kept",
     analogy:
-      "The plans show each paper in the records room replaced when it changes, with no dated copies kept.",
+      "The plans show each file in the back office replaced when it changes, with no dated copies kept.",
     scene: "dated-copies",
     risk: "Versioning isn't shown turned on in the plans. If it is really off, a mistake, a bad script or ransomware could remove files with no earlier copy in the bucket to restore. Other recovery arrangements were not reviewed.",
     work: "Confirm what recovery the bucket has. If none covers this, turn on versioning, with a rule for how long old copies are kept.",
@@ -305,7 +310,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   rds_backup_retention: {
     title: "The plans don't show the database keeping more than a day of backups",
     analogy:
-      "The plans show the herd records copied each night, with at most one night's copy kept. A mistake found two days later can't be undone from them.",
+      "The plans show the guest register copied each night, with at most one night's copy kept. A mistake found two days later can't be undone from it.",
     scene: "dated-copies",
     risk: "The plans keep automated backups for a day or less, or leave the period to AWS's default, which may also be a day. A problem noticed later may not be recoverable from those backups.",
     work: "Set how long backups are kept to match how late a problem might be noticed, for example 7 days or more, and practise a restore.",
@@ -319,7 +324,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   rds_deletion_protection: {
     title: "The plans don't show deletion protection on the database",
     analogy:
-      "The plans show no interlock on the barn's demolition switch. An interlock is not a spare barn; it only makes removal deliberate.",
+      "The plans show no second sign-off before the guest register can be shredded. A sign-off is not a spare copy; it only makes shredding deliberate.",
     scene: "removal-interlock",
     risk: "Deletion protection isn't shown turned on in the plans. If it is really off, one wrong command or deployment could remove the database. A final snapshot or other backup, if one is set up, might still allow a restore.",
     work: "Turn on deletion protection and make removal a deliberate, two-step change.",
@@ -355,7 +360,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   iam_wildcard: {
     title: "A permission policy uses wildcards that grant very broad access",
     analogy:
-      "A farmhand is handed a skeleton key that opens every room, instead of keys cut only for the rooms their job needs.",
+      "A housekeeper is handed a master key that opens every room, instead of a key card for only the rooms they clean.",
     scene: "key-list",
     risk: "A policy in the plans allows every action, or whole groups of actions, on every resource. What an identity can really do also depends on who the policy is attached to and on other limits, such as permissions boundaries or organization rules, which were not reviewed. If anything using it is taken over, the attacker could get that broad access.",
     work: "Limit the permission to the specific actions and resources it really needs, and test that nothing breaks.",
@@ -368,7 +373,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   iam_trust: {
     title: "A role can be taken on by an AWS account with no extra condition",
     analogy:
-      "A crew can collect the keys without quoting the job reference you agreed with them or showing a badge.",
+      "An outside firm can collect key cards without quoting the job reference you agreed with them or showing a badge.",
     scene: null,
     risk: "The role's trust rule lets an AWS account, possibly another company's, take it on with no external ID, MFA or organization condition. Anyone in that account who is allowed to assume roles could use it. If it is a third party, this also leaves room for the 'confused deputy' problem, where they are tricked into acting for someone else.",
     work: "Add a condition that fits who uses the role: an external ID agreed with a third party, MFA for people, or an organization check.",
@@ -382,7 +387,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   iam_compute_broad_managed: {
     title: "Running code is given a broad AWS-managed permission",
     analogy:
-      "The delivery driver gets a master key where one door leads on to the next, not just a key for the loading shed. A separate rule may still limit where they can go.",
+      "The delivery driver's key card opens every back-of-house door, not just the loading dock. A separate rule may still limit where they can go.",
     scene: "key-list",
     risk: "A server or function's role has a broad AWS-managed policy attached. If that code is taken over, the attacker could use what the policy allows, unless other limits narrow it. Some roles have a permissions boundary that does; this card does not evaluate it, and the technical finding says whether one is set.",
     work: "Find out which resources the code really uses, replace the broad policy with one that names only those, then test the code.",
@@ -396,7 +401,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   public_lambda_url: {
     title: "A side entrance to the application needs no login",
     analogy:
-      "The farm has a side gate that skips the front desk, and its rule says anyone may come through. We did not see whether anyone uses it.",
+      "The hotel has a side door that skips the front desk, and its sign says anyone may come through. We did not see whether anyone uses it.",
     scene: "gate-rule",
     risk: "A function has its own web address that accepts calls from anyone, even if the main entrance asks for a login. The plans don't show whether the address is in use.",
     work: "Remove the extra address if nobody needs it, or require signed requests from named callers, keeping a tested route for them.",
@@ -422,7 +427,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   lambda_concurrency: {
     title: "The plans don't set a limit on how many copies of a function run at once",
     analogy:
-      "The farm takes every feed order the moment it arrives; only the county's overall limit caps how many are handled at once.",
+      "The kitchen starts every room-service order the moment it arrives; only the hotel-wide limit caps how many are cooked at once.",
     scene: "order-intake",
     risk: "The plans don't set a limit for this function, so only the account-wide limit applies. A traffic spike, bug or abuse could run many copies at once, running up usage and starving other functions in the account.",
     work: "Set a limit that fits the expected traffic, and watch for requests being turned away.",
@@ -434,7 +439,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   apigw_throttling: {
     title: "The plans don't set request limits for the API",
     analogy:
-      "The farm gate takes deliveries at whatever pace they arrive, unless a limit is set somewhere the plans don't show. The county-wide traffic limit still applies.",
+      "The front desk serves requests at whatever pace they arrive, unless a limit is set somewhere the plans don't show. The hotel-wide limit still applies.",
     scene: "order-intake",
     risk: "The plans set no request limits for this API's stages. Limits may be set in a usage plan or outside this code; if not, only AWS's account-wide default applies, and a flood of requests could crowd out other APIs or run up usage.",
     work: "Confirm whether limits exist elsewhere. If not, set request rate and burst limits on the API.",
@@ -446,7 +451,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   cloudtrail_present: {
     title: "The plans don't set up a long-term record of account activity",
     analogy:
-      "The plans show no gate logbook for the farm. One may be kept elsewhere; confirm that before starting another.",
+      "The plans show no long-term logbook of what staff do in the hotel. One may be kept elsewhere; confirm that before starting another.",
     scene: "logbook",
     risk: "The submitted code has no CloudTrail trail. AWS keeps 90 days of account changes by default, but nothing older, and file-level access isn't recorded. A trail may exist outside this code.",
     work: "If no trail exists yet, set one up that writes to a locked-down bucket, and decide who reviews it.",
@@ -459,7 +464,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   cloudtrail_log_validation: {
     title: "The plans don't show tamper checks on the activity record",
     analogy:
-      "The plans don't show the gate logbook's pages numbered and sealed, so a changed page might go unnoticed.",
+      "The plans don't show the staff logbook's pages numbered and sealed, so a changed page might go unnoticed.",
     scene: "sealed-logbook",
     risk: "Log file validation isn't shown turned on for this trail. If it is really off, an intruder who reaches the log files could change or remove them without that being detectable.",
     work: "Turn on log file validation for the trail.",
@@ -470,7 +475,8 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   },
   apigw_access_logging: {
     title: "The plans don't show a record of requests to the API",
-    analogy: "The plans show no logbook at the delivery gate for who came and what they asked for.",
+    analogy:
+      "The plans show no sign-in log at the front desk for who came and what they asked for.",
     scene: "logbook",
     risk: "Access logging isn't shown turned on for this API stage. If it is really off, there would be no record of what was called and by whom when an incident or complaint needs looking into.",
     work: "Turn on access logging with a set retention period, and decide who looks at it.",
@@ -482,7 +488,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   cloudfront_logging: {
     title: "The plans don't show a visitor record at the website's front door",
     analogy:
-      "The plans show no logbook at the customer entrance, so after a problem nobody may be able to say who came through.",
+      "The plans show no visitor log at the main entrance, so after a problem nobody may be able to say who came through.",
     scene: "logbook",
     risk: "Standard logging isn't shown turned on for this CloudFront distribution. Logging may be set up another way the plans don't show; if there is none, attacks and outages are harder to investigate afterwards.",
     work: "Confirm whether logs are collected another way. If not, turn on CloudFront logging to a log bucket with a retention rule.",
@@ -494,7 +500,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   cloudfront_waf: {
     title: "The plans don't show a firewall screening website requests",
     analogy:
-      "Customers need the front entrance. The plans show no checkpoint at that entrance screening what comes in.",
+      "Guests need the main entrance. The plans show no security check at that entrance screening what comes in.",
     scene: "entrance-check",
     risk: "No web application firewall is attached to this CloudFront distribution in the plans. One may be applied by another tool the plans don't show; if there is none, common web attacks and bot traffic reach the systems behind it unscreened.",
     work: "Attach an AWS WAF web ACL with managed rule groups, then tune it and keep it maintained.",
@@ -544,7 +550,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   rds_encryption: {
     title: "The plans don't turn on encryption for the database's storage",
     analogy:
-      "The plans don't show the herd records' cabinet sealed. Sealing protects copies taken away, not someone reading at the desk.",
+      "The plans don't show the guest files sealed. Sealing protects copies taken away, not someone reading at the front desk.",
     scene: "sealed-records",
     risk: "Storage encryption isn't shown turned on for this database in the plans. If it is really off, a copied backup or snapshot could be read by whoever has it.",
     work: "Confirm whether storage is encrypted. If not, restore an encrypted copy of the database and switch the applications over in a planned window.",
@@ -557,7 +563,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   },
   sns_encryption: {
     title: "The plans don't choose an encryption key for a notification topic",
-    analogy: "The plans don't show a seal on the tray where messages wait for delivery.",
+    analogy: "The plans don't show a seal on the message slots where notes wait for guests.",
     scene: "sealed-records",
     risk: "Encryption with a key isn't shown turned on for this notification topic. If it is really off, messages waiting for delivery aren't protected by a key you control, and audits that require one can fail.",
     work: "Turn on encryption for the topic with a suitable key and check that senders and receivers still work.",
@@ -572,7 +578,7 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   rds_force_ssl: {
     title: "The database accepts connections that aren't encrypted",
     analogy:
-      "Records can travel between the barn and the office in an open cart instead of a covered one.",
+      "Guest records can travel between the front desk and the back office in an open folder instead of a sealed envelope.",
     scene: "covered-transport",
     risk: "The database settings explicitly allow unencrypted connections, so passwords and data could cross the network readable by someone able to watch that traffic.",
     work: "Turn on the setting that refuses unencrypted connections, after checking every application can connect securely.",
@@ -584,7 +590,8 @@ export const BRIEF_ENTRIES: Record<string, BriefEntry> = {
   },
   lb_tls_policy: {
     title: "The website's entrance still accepts old, weak encryption",
-    analogy: "The covered cart still accepts an old latch that is known to be easy to open.",
+    analogy:
+      "The entrance still accepts envelopes with an old seal that is known to be easy to open.",
     scene: "covered-transport",
     risk: "The load balancer allows older encryption versions with known weaknesses, which standards such as PCI DSS no longer allow.",
     work: "Switch the load balancer to a modern TLS 1.2+ policy, after checking which clients would be affected.",
@@ -958,21 +965,21 @@ export function protectionJobs(model: BriefModel): ProtectionJob[] {
       : unchecked;
   return [
     {
-      name: "Gate rules",
+      name: "Door rules",
       job: "Decide who may even knock: firewall rules, public addresses and access permissions.",
       status: status(
         "gates",
-        "No findings shown for gate rules. This review does not establish whether they are set well.",
+        "No findings shown for door rules. This review does not establish whether they are set well.",
       ),
     },
     {
       name: "Traffic inspection",
-      job: "Inspects traffic moving through the network, like a guard checking loads on the farm road.",
+      job: "Inspects traffic moving through the network, like a guard checking carts moving through the hallways.",
       status: "Not assessed by this review.",
     },
     {
       name: "Web-request screening",
-      job: "A checkpoint at the customer entrance that screens web requests. It guards that entrance, not the whole system.",
+      job: "A security check at the main entrance that screens web requests. It guards that entrance, not the whole system.",
       status: status(
         "screening",
         "No findings shown for web-request screening. This review only checks it for CloudFront distributions.",
