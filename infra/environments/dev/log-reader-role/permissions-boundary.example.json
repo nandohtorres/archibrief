@@ -39,8 +39,7 @@
       ],
       "Resource": [
         "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/archibrief-dev-*",
-        "arn:aws:logs:us-east-1:123456789012:log-group:/aws/states/archibrief-dev-*",
-        "arn:aws:logs:us-east-1:123456789012:log-group:/aws/bedrock-agentcore/runtimes/archibrief_dev-*"
+        "arn:aws:logs:us-east-1:123456789012:log-group:/aws/states/archibrief-dev-*"
       ]
     },
     {
@@ -48,10 +47,8 @@
       "Effect": "Allow",
       "Action": [
         "logs:DescribeLogGroups",
-        "logs:DescribeQueries",
         "logs:DescribeQueryDefinitions",
-        "logs:GetQueryResults",
-        "logs:StopQuery"
+        "logs:GetQueryResults"
       ],
       "Resource": "*"
     },
