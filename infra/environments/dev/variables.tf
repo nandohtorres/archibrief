@@ -129,8 +129,8 @@ variable "chat_alarms_enabled" {
 
 variable "saved_log_queries_enabled" {
   type        = bool
-  default     = true
-  description = "Saved Logs Insights queries for the step logs (ADR-0068). Needs logs:PutQueryDefinition, logs:DeleteQueryDefinition and logs:DescribeQueryDefinitions on the deploy role first."
+  default     = false
+  description = "Saved Logs Insights queries for the step logs (ADR-0068). Off until the deploy permission set has logs:PutQueryDefinition, logs:DeleteQueryDefinition and logs:DescribeQueryDefinitions; then set true in terraform.tfvars."
 }
 
 variable "pipeline_alarms_enabled" {

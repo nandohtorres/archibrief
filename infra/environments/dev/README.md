@@ -114,12 +114,13 @@ files in `tmp/` can be deleted after their apply.
 
 ## Step logs, saved queries and the log reader (ADR-0068)
 
-`module.observability` creates nine saved Logs Insights queries
-(`saved_log_queries_enabled`, default true) and, only with
-`pipeline_alarms_enabled = true`, three pipeline alarms. Before the first
-apply that creates the queries, add the `LogsInsightsSavedQueries` statement
-from `deploy-role-policy.example.json` to the deploy permission set (or set
-`saved_log_queries_enabled = false` in `terraform.tfvars` until then).
+`module.observability` creates nine saved Logs Insights queries only with
+`saved_log_queries_enabled = true`, and three pipeline alarms only with
+`pipeline_alarms_enabled = true`. Both default to false, so a plan never needs
+permissions the deploy role lacks. To turn the queries on: add the
+`LogsInsightsSavedQueries` statement from `deploy-role-policy.example.json` to
+the deploy permission set and reprovision it, then set
+`saved_log_queries_enabled = true` in `terraform.tfvars` and plan and apply.
 
 The read-only `archibrief-dev-log-reader` role is created by hand, not by
 Terraform; see `log-reader-role/` and

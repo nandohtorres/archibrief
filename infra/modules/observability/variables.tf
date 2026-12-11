@@ -20,7 +20,7 @@ variable "mark_review_failed_log_group_name" {
 
 variable "saved_queries_enabled" {
   type        = bool
-  default     = true
+  default     = false
   description = "Create the saved Logs Insights queries (free). Needs logs:PutQueryDefinition, logs:DeleteQueryDefinition and logs:DescribeQueryDefinitions on the deploy role first (infra/environments/dev/deploy-role-policy.example.json)."
 }
 
