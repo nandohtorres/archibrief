@@ -10,6 +10,10 @@ anyio==4.16.0
     #   httpx2
     #   langsmith
     #   starlette
+aws-lambda-powertools==3.41.0
+    # via
+    #   -c scripts/lambda_constraints.txt
+    #   -r backend/dev-requirements.in
 beautifulsoup4==4.15.0
     # via -r backend/dev-requirements.in
 bedrock-agentcore==1.30.0
@@ -74,6 +78,7 @@ iniconfig==2.3.1
 jmespath==1.1.0
     # via
     #   -c scripts/lambda_constraints.txt
+    #   aws-lambda-powertools
     #   boto3
     #   botocore
 jsonpatch==1.48
@@ -209,6 +214,7 @@ typing-extensions==4.16.0
     # via
     #   -c scripts/lambda_constraints.txt
     #   anyio
+    #   aws-lambda-powertools
     #   beautifulsoup4
     #   bedrock-agentcore
     #   httpx2

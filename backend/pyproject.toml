@@ -13,6 +13,8 @@ dependencies = [
     # AgentCore Runtime entrypoint SDK (BedrockAgentCoreApp, @app.entrypoint)
     # used by backend/agent/runtime_entrypoint.py.
     "bedrock-agentcore>=0.1",
+    # Structured step logging behind backend/shared/obs.py (ADR-0068).
+    "aws-lambda-powertools>=3.41",
 ]
 
 [project.optional-dependencies]
