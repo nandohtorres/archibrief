@@ -1,0 +1,5 @@
+# Every line for one review, in order. Replace REVIEW_ID before running.
+fields @timestamp, @log, step, event, outcome, reason_code, error_type, duration_ms, attempt, function_request_id
+| filter review_id = "REVIEW_ID" or execution_name = "review-REVIEW_ID" or @logStream like "REVIEW_ID"
+| sort @timestamp asc
+| limit 500

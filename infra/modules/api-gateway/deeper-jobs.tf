@@ -124,7 +124,7 @@ resource "aws_cloudwatch_log_group" "deeper_workflow" {
   # Same prefix as the review workflow's group; the deploy role may create
   # only /aws/states/<prefix>-* and /aws/lambda/<prefix>-* log groups.
   name              = "/aws/states/${var.name_prefix}-deeper-review"
-  retention_in_days = 7
+  retention_in_days = 30
   tags              = var.tags
 }
 

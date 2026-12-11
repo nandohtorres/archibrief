@@ -89,8 +89,9 @@ resource "aws_lambda_function" "review_worker" {
   tags = var.tags
 }
 
+# The most important pipeline log group (ADR-0068): 30 days like the others.
 resource "aws_cloudwatch_log_group" "review_worker" {
   name              = "/aws/lambda/${aws_lambda_function.review_worker.function_name}"
-  retention_in_days = 7
+  retention_in_days = var.lambda_log_retention_days
   tags              = var.tags
 }

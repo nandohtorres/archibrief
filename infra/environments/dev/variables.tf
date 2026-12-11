@@ -127,6 +127,18 @@ variable "chat_alarms_enabled" {
   description = "Chat metric filters and alarms. Needs the deploy-role statement in proposed-chat-iam.md first."
 }
 
+variable "saved_log_queries_enabled" {
+  type        = bool
+  default     = true
+  description = "Saved Logs Insights queries for the step logs (ADR-0068). Needs logs:PutQueryDefinition, logs:DeleteQueryDefinition and logs:DescribeQueryDefinitions on the deploy role first."
+}
+
+variable "pipeline_alarms_enabled" {
+  type        = bool
+  default     = false
+  description = "The three pipeline metric filters and alarms (ADR-0068). Needs the metric-filter and alarm statement in proposed-chat-iam.md on the deploy role first."
+}
+
 variable "create_github_oidc_provider" {
   type        = bool
   default     = false

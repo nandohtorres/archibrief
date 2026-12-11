@@ -1,0 +1,4 @@
+# API refusals and errors by route and code.
+filter schema = "archibrief.obs/v1" and event = "step.exit" and http_status >= 400
+| stats count(*) as n by step, http_status, reason_code
+| sort n desc
