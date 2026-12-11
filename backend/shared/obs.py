@@ -46,11 +46,17 @@ MAX_LINE_BYTES = 2048
 MAX_LIST_ITEMS = 20
 MAX_FILTERS = 10
 CODE_PATTERN = re.compile(r"^[A-Za-z0-9_.:/-]{1,128}$")
+# Go deeper IDs: job IDs are 32 hex characters (deeper_jobs.job_id_for);
+# finding IDs are short identifiers with no dots, slashes or colons.
+HEX32_PATTERN = re.compile(r"^[0-9a-f]{32}$")
+ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 INVALID = "invalid"
 
 # Field name -> kind. The allowlist: a key not listed here is never written.
 #   code   a string matching CODE_PATTERN, else "invalid"
 #   uuid   a UUID in canonical form, else "invalid"
+#   hex32  32 lowercase hex characters, else "invalid"
+#   id     ^[A-Za-z0-9_-]{1,64}$, else "invalid"
 #   int    an int (not bool), else dropped
 #   bool   a bool, else dropped
 #   codes  a list of codes, at most MAX_LIST_ITEMS
@@ -66,8 +72,8 @@ FIELDS: dict[str, str] = {
     "cold_start": "bool",
     # Correlation.
     "review_id": "uuid",
-    "job_id": "code",
-    "finding_id": "code",
+    "job_id": "hex32",
+    "finding_id": "id",
     "execution_name": "code",
     "parent_request_id": "code",
     "child_request_id": "code",
@@ -162,6 +168,9 @@ def _clean_value(kind: str, value: Any) -> Any:
         return _code(value) if isinstance(value, (str, int)) else INVALID
     if kind == "uuid":
         return _uuid(value)
+    if kind in ("hex32", "id"):
+        pattern = HEX32_PATTERN if kind == "hex32" else ID_PATTERN
+        return value if isinstance(value, str) and pattern.fullmatch(value) else INVALID
     if kind == "int":
         return value if isinstance(value, int) and not isinstance(value, bool) else None
     if kind == "bool":
@@ -318,7 +327,7 @@ def bind(**fields: Any) -> None:
         _bound.update(clean(fields))
 
 
-def event(name: str, **fields: Any) -> None:
+def event(name: str, /, **fields: Any) -> None:
     """Write one line. Unknown fields are dropped; free text becomes "invalid"."""
     with contextlib.suppress(Exception):
         record = {**_bound, **clean(fields)}
@@ -343,6 +352,15 @@ def note(**fields: Any) -> None:
     with contextlib.suppress(Exception):
         if _spans:
             _spans[-1].fields.update(fields)
+
+
+class StepFailed(Exception):
+    """Raised in place of a step's own exception when ``redact_errors`` is on.
+
+    Its message is only the original class name. The Lambda runtime writes
+    an unhandled exception's message and traceback to CloudWatch, and Step
+    Functions copies it into execution history; a pydantic, botocore or
+    parser message there can echo customer input."""
 
 
 def error_fields(exc: BaseException) -> dict[str, Any]:
@@ -424,7 +442,7 @@ def _begin(name: str, raw: object, context: object, entry: bool) -> _Span:
     return span
 
 
-def _end(span: _Span, context: object = None, **fields: Any) -> None:
+def _end(span: _Span, context: object = None, /, **fields: Any) -> None:
     with contextlib.suppress(Exception):
         if span in _spans:
             _spans.remove(span)
@@ -441,13 +459,17 @@ def step(
     *,
     entry: bool = True,
     result_fields: Callable[[Any], dict[str, Any]] | None = None,
+    redact_errors: bool = True,
 ) -> Callable:
     """Decorate a Lambda handler: ``step.entry``, run, ``step.exit``.
 
     ``entry=False`` writes the exit line only (frequently polled GETs).
     ``result_fields(result)`` adds exit fields read from the return value.
     The worker's ``_trace`` block is read and removed from the event before
-    the handler sees it. An exception is logged by class name and re-raised.
+    the handler sees it. An exception is logged by class name and re-raised
+    as ``StepFailed(<class name>)`` with no message or chained cause, unless
+    ``redact_errors=False`` (only for handlers whose own exceptions carry
+    fixed messages and whose callers match on the type).
     """
 
     def decorate(function: Callable) -> Callable:
@@ -465,6 +487,8 @@ def step(
                         _end(span, context, outcome="failed", **error_fields(exc))
                     if outer is not None:
                         _restore(outer)
+                if redact_errors and isinstance(exc, Exception):
+                    raise StepFailed(type(exc).__name__) from None
                 raise
             with contextlib.suppress(Exception):
                 if span is not None:
@@ -477,6 +501,7 @@ def step(
         # Lets tests prove every deployed handler is wrapped.
         wrapped._obs_step = name  # type: ignore[attr-defined]
         wrapped._obs_entry = entry  # type: ignore[attr-defined]
+        wrapped._obs_redacts = redact_errors  # type: ignore[attr-defined]
         return wrapped
 
     return decorate

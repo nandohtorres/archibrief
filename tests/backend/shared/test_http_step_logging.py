@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from backend.lambdas.get_review import handler as get_review
 from backend.lambdas.submit_review import handler as submit_review
 from backend.shared.http import api_handler
+from backend.shared.obs import StepFailed
 
 CANARY = "PRIVATE-CONTENT-CANARY"
 
@@ -72,10 +75,8 @@ def test_a_forged_path_id_is_logged_as_invalid(monkeypatch, capsys):
         raise LookupError("no table in this test")
 
     monkeypatch.setattr(get_review, "DynamoDBClient", missing)
-    try:
+    with pytest.raises(StepFailed, match="LookupError"):
         get_review.handler({"pathParameters": {"reviewId": f'x" {CANARY}'}, "headers": {}}, None)
-    except LookupError:
-        pass
     (line,) = _lines(capsys)
     assert line["review_id"] == "invalid"
     assert line["outcome"] == "failed" and line["error_type"] == "LookupError"

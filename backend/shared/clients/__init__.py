@@ -617,6 +617,20 @@ class GuardrailsClient:
             for item in (assessment.get("topicPolicy") or {}).get("topics") or []:
                 if item.get("action") == "BLOCKED":
                     filters.append(f"topic:{item.get('name', 'unknown')}")
+            # Type names only: the matched word or PII value is never kept.
+            words = assessment.get("wordPolicy") or {}
+            if any(i.get("action") == "BLOCKED" for i in words.get("customWords") or []):
+                filters.append("word:custom")
+            for item in words.get("managedWordLists") or []:
+                if item.get("action") == "BLOCKED":
+                    filters.append(f"word:{item.get('type', 'managed')}")
+            pii = assessment.get("sensitiveInformationPolicy") or {}
+            for item in pii.get("piiEntities") or []:
+                if item.get("action") == "BLOCKED":
+                    filters.append(f"pii:{item.get('type', 'unknown')}")
+            for item in pii.get("regexes") or []:
+                if item.get("action") == "BLOCKED":
+                    filters.append(f"regex:{item.get('name', 'unknown')}")
         return GuardrailVerdict(blocked=response.get("action") != "NONE", filters=filters)
 
     def grounding_scores(self, source: str, query: str, answer: str) -> dict[str, float]:

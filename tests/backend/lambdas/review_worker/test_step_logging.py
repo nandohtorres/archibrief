@@ -271,10 +271,26 @@ def test_every_child_stage_strips_and_reads_the_trace(stage, monkeypatch, capsys
         raise RuntimeError(ERROR_CANARY)
 
     wrapped = worker.obs.step(module.handler._obs_step)(boom)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(worker.obs.StepFailed, match="RuntimeError"):
         wrapped({"_trace": {"review_id": review_id, "parent_request_id": "w-1"}}, None)
     assert "_trace" not in seen
     out, lines = _lines(capsys)
     assert ERROR_CANARY not in out
     assert all(line["review_id"] == review_id for line in lines)
     assert all(line["parent_request_id"] == "w-1" for line in lines)
+
+
+def test_a_worker_crash_leaves_review_finished_to_mark_review_failed(
+    prepared,  # noqa: F811
+    monkeypatch,
+    capsys,
+):
+    # The execution fails, and mark-review-failed writes the only line;
+    # writing one here too would count the review twice.
+    review_id, *_ = prepared
+    monkeypatch.delenv("REPORTS_BUCKET_NAME")
+    with pytest.raises(KeyError):
+        worker.handler({"review_id": review_id}, None)
+    _out, lines = _lines(capsys)
+    assert not [line for line in lines if line["event"] == "review.finished"]
+    assert _exits(lines)["review_worker"]["error_type"] == "KeyError"

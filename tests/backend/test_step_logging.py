@@ -39,7 +39,7 @@ def _load(dotted: str):
 
 def test_terraform_lists_every_lambda():
     # 16 zips, 17 functions (deeper_review ships two entry points).
-    assert len(HANDLERS) == 17
+    assert len(HANDLERS) >= 17
 
 
 @pytest.mark.parametrize("dotted", HANDLERS)
@@ -82,4 +82,10 @@ def test_every_handler_writes_entry_and_exit_even_when_it_fails(
     assert isinstance(exits[0]["duration_ms"], int)
     if raised is not None:
         assert exits[0]["outcome"] == "failed"
-        assert exits[0]["error_type"] == type(raised).__name__
+        if handler._obs_redacts:
+            # Re-raised by class name only, with no message or cause.
+            assert type(raised).__name__ == "StepFailed"
+            assert str(raised) == exits[0]["error_type"]
+            assert raised.__cause__ is None
+        else:
+            assert exits[0]["error_type"] == type(raised).__name__

@@ -215,7 +215,9 @@ def _exit_fields(result: object) -> dict:
     return {"outcome": "failed" if status == "failed" else "ok", "status": status}
 
 
-@obs.step("review_worker", result_fields=_exit_fields)
+# Its own exceptions are fixed-message envelope checks; everything after
+# them is caught inside _initial. So no redaction is needed.
+@obs.step("review_worker", result_fields=_exit_fields, redact_errors=False)
 def handler(event: dict, context: object) -> dict:
     # API admission always constructs this envelope, never forwards the body.
     if set(event) - {"review_id", "phase"}:
@@ -238,12 +240,11 @@ def handler(event: dict, context: object) -> dict:
             else "in_progress"
         }
     started = time.monotonic()
-    result: dict = {"status": "failed"}
-    try:
-        result = _initial(review_id, review, table, context)
-        return result
-    finally:
-        _review_finished(result, started)
+    # An exception here fails the execution, and mark-review-failed writes
+    # this review's only review.finished line instead.
+    result = _initial(review_id, review, table, context)
+    _review_finished(result, started)
+    return result
 
 
 def _review_finished(result: object, started: float) -> None:

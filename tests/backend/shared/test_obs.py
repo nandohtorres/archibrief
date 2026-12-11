@@ -201,8 +201,12 @@ def test_a_failing_step_logs_the_class_name_only_and_reraises(writer, capsys):
             {"Error": {"Code": "AccessDeniedException", "Message": CANARY}}, "PutItem"
         )
 
-    with pytest.raises(ClientError):
+    # Re-raised without its message or cause: the Lambda runtime would
+    # print both to CloudWatch, and Step Functions would keep them.
+    with pytest.raises(obs.StepFailed) as raised:
         handler({"review_id": REVIEW_ID}, CONTEXT)
+    assert str(raised.value) == "ClientError"
+    assert raised.value.__cause__ is None and raised.value.__suppress_context__
     out = capsys.readouterr().out
     assert CANARY not in out
     exit_ = [json.loads(line) for line in out.splitlines()][-1]
@@ -302,3 +306,13 @@ def test_a_line_never_propagates_to_the_root_logger():
 
     obs._powertools_logger()
     assert logging.getLogger(obs.SERVICE).propagate is False
+
+
+def test_redaction_can_be_turned_off_for_fixed_message_handlers(capsys):
+    @obs.step("worker", redact_errors=False)
+    def handler(event, context):
+        raise ValueError("invalid workflow envelope")
+
+    with pytest.raises(ValueError, match="invalid workflow envelope"):
+        handler({}, None)
+    assert json.loads(capsys.readouterr().out.splitlines()[-1])["error_type"] == "ValueError"

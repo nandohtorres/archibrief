@@ -126,7 +126,9 @@ def _exit_fields(result: object) -> dict:
     return {"outcome": "failed" if status == "failed" else "ok", "status": status}
 
 
-@obs.step("deeper_worker", result_fields=_exit_fields)
+# Its own exceptions are fixed-message envelope checks (the catch-all below
+# handles the rest), so no redaction is needed.
+@obs.step("deeper_worker", result_fields=_exit_fields, redact_errors=False)
 def run_job(event: dict, context: object) -> dict:
     if set(event) != {"review_id", "finding_id", "job_id", "phase"} or event["phase"] not in {
         "run",
