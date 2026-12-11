@@ -16,6 +16,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
+from backend.shared import obs
 from backend.shared.admission import (
     AdmissionDenied,
     admission_response_status,
@@ -259,7 +260,9 @@ def handler(event: dict, _context: object) -> dict:
         payload = json.loads(raw)
         if not isinstance(payload, dict):
             raise TypeError("request body must be a JSON object")
-        return response(200, reserve_upload(event, payload))
+        reservation = reserve_upload(event, payload)
+        obs.bind(review_id=reservation.get("reviewId"))
+        return response(200, reservation)
     except (ValueError, TypeError, UnicodeError) as exc:
         return response(
             400, {"error": str(exc) if isinstance(exc, ValueError) else "invalid request"}
