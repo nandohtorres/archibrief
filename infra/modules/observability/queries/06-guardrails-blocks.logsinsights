@@ -1,0 +1,4 @@
+# Which Guardrails filter blocked review input (filter type names only).
+filter schema = "archibrief.obs/v1" and step = "input_screen" and outcome = "blocked"
+| stats count(*) as n by guardrail_filters.0
+| sort n desc

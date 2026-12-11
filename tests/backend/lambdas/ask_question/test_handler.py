@@ -906,7 +906,11 @@ def test_a_failed_answer_logs_which_check_failed(env, capsys):
     env.reasoning.answers = [{"status": "maybe", "paragraphs": []}]
     _call(_ask())
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    failures = [e["failure"] for e in lines if e.get("outcome") == "failed"]
+    failures = [
+        e["failure"]
+        for e in lines
+        if e.get("event") == "chat_question" and e.get("outcome") == "failed"
+    ]
     assert failures == ["ModelOutputTruncated:max_tokens", "MalformedAnswer"]
 
 

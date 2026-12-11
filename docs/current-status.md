@@ -1,6 +1,6 @@
 # ArchiBrief: current status
 
-Updated 2026-12-10. The live frontend is 7ea789e (PR #109), deployed by CD after
+Updated 2026-12-11 (pipeline logging built, not applied). The live frontend is 7ea789e (PR #109), deployed by CD after
 green CI. The live backend was applied from eee7d97 (PR #99, with #100's
 submission retries) on 2026-12-10, and a fresh plan afterwards showed no
 changes. The public build stamp is
@@ -116,13 +116,18 @@ listed on 2026-12-09 were fixed by PR #94 and PR #100.
 - **Verifier shelved.** See above. With it on, a failed or missing verifier
   call moves findings to Unable to verify instead of keeping them in the main
   list ([unverified findings](unverified-findings.md#additional-verification)).
-- **Pipeline steps don't all log the review ID**, and the deploy role can't read
-  Step Functions history, so tracing a stalled review takes reasoning from
-  missing log lines.
+- **Pipeline logging is built but not applied yet.** Until the owner rebuilds
+  the zips and applies, pipeline steps don't all log the review ID and Logs
+  Insights needs the deploy role. The fix: entry and exit lines at every step,
+  one `review.finished` per review, saved queries and a read-only log reader
+  role ([ADR-0068](adr/0068-structured-step-logging.md),
+  [observability](observability.md)). The AgentCore runtime's own events get
+  the review ID in phase 2.
 
 ## Further reading
 
 - [Evaluation evidence](evaluation.md): published measurements and their limits.
 - [Release status](release-readiness.md): what is deployed and how.
 - [Architecture](architecture.md): the review pipeline and Stakeholder Brief.
+- [Observability](observability.md): step logs, saved queries and the read-only log reader.
 - [Decision records](adr/README.md) and [project history](project-history.md).

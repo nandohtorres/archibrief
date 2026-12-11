@@ -212,6 +212,22 @@
       "Resource": "*"
     },
     {
+      "Sid": "LogsInsightsSavedQueries",
+      "Effect": "Allow",
+      "Action": [
+        "logs:PutQueryDefinition",
+        "logs:DeleteQueryDefinition",
+        "logs:DescribeQueryDefinitions"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "StepDownToTheReadOnlyLogReader",
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::123456789012:role/archibrief-dev-log-reader"
+    },
+    {
       "Sid": "StepFunctions",
       "Effect": "Allow",
       "Action": [

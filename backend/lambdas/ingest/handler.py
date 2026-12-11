@@ -24,6 +24,7 @@ from pathlib import Path, PurePosixPath
 import hcl2
 from hcl2.utils import SerializationOptions
 
+from backend.shared import obs
 from backend.shared.archive import (  # noqa: F401  (re-exported for callers/tests)
     ALLOWED_SUFFIXES,
     MAX_ARCHIVE_MEMBERS,
@@ -686,6 +687,19 @@ def _resolve_archive_path(event: dict, dest_dir: str, s3_client: S3Client | None
     return local_path
 
 
+def _exit_fields(result: object) -> dict:
+    if not isinstance(result, dict):
+        return {}
+    status = result.get("status")
+    return {
+        "outcome": "refused" if status == "rejected" else "ok",
+        "status": status,
+        "resources": result.get("resource_count"),
+        "reason_code": result.get("code") or ("invalid_archive" if status == "rejected" else None),
+    }
+
+
+@obs.step("ingest", result_fields=_exit_fields)
 def handler(
     event,
     context,
@@ -705,19 +719,16 @@ def handler(
 
 
 def _log_stage(review_id: str | None, stage: str, **fields: object) -> None:
-    """One structured JSON log line per ingest stage.
+    """One structured JSON log line per ingest stage, through obs.
 
-    Written with print(flush=True) on purpose: a hard Lambda timeout kills
-    the process without an exception, and CPython block-buffers stdout
-    when it isn't a tty, so unflushed lines never reach CloudWatch. The
-    last line for
-    a review_id shows which stage it was stuck in. Never logs the brief,
-    file contents or archive paths.
+    obs flushes every line on purpose: a hard Lambda timeout kills the
+    process without an exception, and CPython block-buffers stdout when it
+    isn't a tty, so unflushed lines never reach CloudWatch. The last line
+    for a review_id shows which stage it was stuck in. Never logs the brief,
+    file contents, archive paths or a rejection's reason text (it can name
+    an archive member); only its code.
     """
-    print(
-        json.dumps({"lambda": "ingest", "review_id": review_id, "stage": stage, **fields}),
-        flush=True,
-    )
+    obs.event("ingest_stage", review_id=review_id, stage=stage, **{"lambda": "ingest"}, **fields)
 
 
 def _ingest(
@@ -735,12 +746,12 @@ def _ingest(
     skipped_tf_json: list[str] = []
     try:
         extracted = extract_archive(archive_path, dest_dir, skipped_tf_json)
-        _log_stage(review_id, "parse_hcl", file_count=len(extracted))
+        _log_stage(review_id, "parse_hcl", files=len(extracted))
         parsed = parse_terraform_files(
             extracted, archive_root=dest_dir, skipped_tf_json=skipped_tf_json
         )
     except IngestRejected as exc:
-        _log_stage(review_id, "rejected", reason=exc.reason, code=exc.code)
+        _log_stage(review_id, "rejected", code=exc.code)
         rejection = {"status": "rejected", "reason": exc.reason}
         if exc.code:
             rejection.update(code=exc.code, detail=exc.detail)

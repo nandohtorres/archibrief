@@ -175,3 +175,13 @@ def test_sdk_feature_users_bundle_the_pinned_boto3():
     ]
     assert set(others) == {"create_upload", "submit_review", "review_worker", "deeper_review"}
     assert PACKAGER.pinned_versions()["boto3"] == "1.43.96"
+
+
+@pytest.mark.parametrize("name", sorted(LAMBDA_SPECS))
+def test_every_lambda_bundles_step_logging(name):
+    # ADR-0068: every handler logs through backend/shared/obs.py, which
+    # writes with the pinned AWS Lambda Powertools Logger.
+    spec = LAMBDA_SPECS[name]
+    assert "backend/shared/obs.py" in spec["sources"]
+    assert PACKAGER.POWERTOOLS in spec["packages"]
+    assert PACKAGER.pinned_versions()["aws-lambda-powertools"] == "3.41.0"

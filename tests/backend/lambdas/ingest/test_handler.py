@@ -414,16 +414,41 @@ def test_stage_logs_are_structured_and_carry_the_review_id(tmp_path, capsys):
     archive_path = str(tmp_path / "good.tar")
     _make_archive(archive_path, {"main.tf": b'resource "aws_s3_bucket" "x" {}'})
     fake = _FakeGuardrailsClient(allow=True, calls=[])
-    event = {**_event_for(archive_path, "secret brief text"), "review_id": "r-9"}
+    review_id = "5f0c7c1e-3a7b-4d47-9a43-0d6b8f2b1c11"
+    event = {**_event_for(archive_path, "secret brief text"), "review_id": review_id}
 
     handler(event, None, guardrails_client=fake)
 
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert [line["stage"] for line in lines] == [
+    assert [line["stage"] for line in lines if line["event"] == "ingest_stage"] == [
         "resolve_archive",
         "extract",
         "parse_hcl",
     ]
-    assert all(line["review_id"] == "r-9" for line in lines)
+    assert [line["event"] for line in lines][0] == "step.entry"
+    assert [line["event"] for line in lines][-1] == "step.exit"
+    assert all(line["review_id"] == review_id for line in lines)
     assert "secret brief text" not in json.dumps(lines)
     assert tmp_path.name not in json.dumps(lines)
+
+
+def test_a_rejected_member_name_never_reaches_the_logs(tmp_path, capsys):
+    # A rejection's reason names the archive member (a customer file path).
+    # Since ADR-0068 only its code is logged, never the reason text.
+    archive_path = str(tmp_path / "evil.tar")
+    _make_archive(archive_path, {"../CUSTOMER-PATH-CANARY/main.tf": b"x"})
+    result = handler(
+        {
+            **_event_for(archive_path, "BRIEF-CANARY"),
+            "review_id": "5f0c7c1e-3a7b-4d47-9a43-0d6b8f2b1c11",
+        },
+        None,
+    )
+    assert result["status"] == "rejected"
+    out = capsys.readouterr().out
+    assert "CUSTOMER-PATH-CANARY" not in out
+    assert "BRIEF-CANARY" not in out
+    exit_ = json.loads(out.splitlines()[-1])
+    assert exit_["event"] == "step.exit"
+    assert exit_["outcome"] == "refused"
+    assert exit_["reason_code"] == "invalid_archive"

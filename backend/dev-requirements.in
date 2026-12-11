@@ -8,6 +8,7 @@ bedrock-agentcore
 python-hcl2
 beautifulsoup4
 pypdf
+aws-lambda-powertools
 reportlab
 ruff==0.17.6
 pytest==9.2.0

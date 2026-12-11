@@ -111,3 +111,17 @@ values live in the gitignored `terraform.tfvars`. A variable left there after
 its declaration is removed only produces an "undeclared variable" warning;
 delete it once a rollback past that change is no longer wanted. Old plan
 files in `tmp/` can be deleted after their apply.
+
+## Step logs, saved queries and the log reader (ADR-0068)
+
+`module.observability` creates nine saved Logs Insights queries only with
+`saved_log_queries_enabled = true`, and three pipeline alarms only with
+`pipeline_alarms_enabled = true`. Both default to false, so a plan never needs
+permissions the deploy role lacks. To turn the queries on: add the
+`LogsInsightsSavedQueries` statement from `deploy-role-policy.example.json` to
+the deploy permission set and reprovision it, then set
+`saved_log_queries_enabled = true` in `terraform.tfvars` and plan and apply.
+
+The read-only `archibrief-dev-log-reader` role is created by hand, not by
+Terraform; see `log-reader-role/` and
+[observability](../../../docs/observability.md#the-read-only-log-reader-role).

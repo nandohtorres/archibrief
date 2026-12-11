@@ -12,6 +12,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
+from backend.shared import obs
 from backend.shared.admission import (
     AdmissionDenied,
     admission_response_status,
@@ -54,6 +55,7 @@ def handler(event: dict, _context: object) -> dict:
         }:
             raise ValueError
         review_id = str(uuid.UUID(body["review_id"]))
+        obs.bind(review_id=review_id)
         version = body["archive_version_id"]
         if not isinstance(version, str) or not 1 <= len(version) <= 1024 or version == "null":
             raise ValueError

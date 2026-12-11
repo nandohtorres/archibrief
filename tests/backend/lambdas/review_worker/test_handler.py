@@ -7,6 +7,7 @@ import pytest
 
 from backend.lambdas.finalize.handler import handler as finalize
 from backend.lambdas.review_worker import handler as worker
+from backend.shared.clients import GuardrailVerdict
 from tests.backend.lambdas.submit_review.test_handler import (  # noqa: F401 - shared moto fixture
     _submit,
     env,
@@ -33,7 +34,10 @@ def prepared(env, monkeypatch):  # noqa: F811 - pytest consumes the imported fix
         worker,
         "screen_review",
         lambda payload: screen_review(
-            payload, SimpleNamespace(check=lambda *args, **kwargs: True)
+            payload,
+            SimpleNamespace(
+                assess=lambda *args, **kwargs: GuardrailVerdict(blocked=False, filters=[])
+            ),
         ),
     )
     calls = []
@@ -309,8 +313,12 @@ def test_a_model_failure_still_publishes_the_rule_findings(
     logged = json.loads(
         next(line for line in out.splitlines() if "reasoning_unavailable" in line)
     )
-    assert logged == {"event": "reasoning_unavailable", "kind": "ClientError"}
+    assert logged["event"] == "reasoning_unavailable"
+    assert logged["kind"] == "ClientError"
+    assert logged["step"] == "reasoning"
+    assert logged["review_id"] == review_id
     assert dict(calls)["validate"] == {
+        "review_id": review_id,
         "findings": [rule_finding],
         "unverified_findings": [],
         "disproved_findings": [],
@@ -560,7 +568,9 @@ def test_runtime_admission_denial_is_logged_and_keeps_its_code(prepared, capsys)
         for line in capsys.readouterr().out.splitlines()
         if "runtime_admission_denied" in line
     ]
-    assert logged == [
+    assert [
+        {key: line[key] for key in ("event", "review_id", "code")} for line in logged
+    ] == [
         {
             "event": "runtime_admission_denied",
             "review_id": review_id,

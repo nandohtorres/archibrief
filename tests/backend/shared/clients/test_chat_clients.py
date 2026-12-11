@@ -184,6 +184,46 @@ def test_assess_names_the_filters_that_fired():
     assert allowed.filters == []
 
 
+def test_assess_names_word_and_pii_blocks_by_type_and_can_guard_content():
+    # The review input screen (ADR-0068) sends the same guard_content
+    # qualifier check() did; matched words and PII values are never kept.
+    client = GuardrailsClient(guardrail_id="g", guardrail_version="1")
+    stubber = Stubber(client._client)
+    stubber.add_response(
+        "apply_guardrail",
+        _guardrail_response(
+            "GUARDRAIL_INTERVENED",
+            [
+                {
+                    "wordPolicy": {
+                        "customWords": [{"match": "SECRET-WORD", "action": "BLOCKED"}],
+                        "managedWordLists": [
+                            {"match": "x", "type": "PROFANITY", "action": "BLOCKED"}
+                        ],
+                    },
+                    "sensitiveInformationPolicy": {
+                        "piiEntities": [
+                            {"match": "a@b.example", "type": "EMAIL", "action": "BLOCKED"}
+                        ],
+                        "regexes": [{"name": "AccountId", "match": "1", "action": "BLOCKED"}],
+                    },
+                }
+            ],
+        ),
+        {
+            "guardrailIdentifier": "g",
+            "guardrailVersion": "1",
+            "source": "INPUT",
+            "content": [{"text": {"text": "question", "qualifiers": ["guard_content"]}}],
+        },
+    )
+    with stubber:
+        verdict = client.assess("question", guard_content=True)
+    assert verdict.blocked is True
+    assert verdict.filters == ["word:custom", "word:PROFANITY", "pii:EMAIL", "regex:AccountId"]
+    assert "SECRET-WORD" not in str(verdict.filters)
+
+
 def test_grounding_scores_send_qualifiers_and_read_scores():
     client = GuardrailsClient(guardrail_id="g", guardrail_version="1")
     stubber = Stubber(client._client)

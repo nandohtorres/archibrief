@@ -1,0 +1,5 @@
+# Model wait time and outcome per review (the worker's reasoning step).
+# Cost per review stays in the AgentCore runtime logs (phase 2).
+filter schema = "archibrief.obs/v1" and event = "step.exit" and step = "reasoning"
+| stats max(duration_ms) as model_ms by review_id, outcome, model_outcome, model_id
+| sort model_ms desc

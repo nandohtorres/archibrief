@@ -51,9 +51,15 @@ _ZIP_FILE_MODE = (0o100644 & 0xFFFF) << 16  # regular file, rw-r--r--
 # Dependency lists were derived by reading each handler's actual imports
 # (transitively — e.g. deeper_review imports validate.handler, which
 # imports pydantic), not guessed from the Lambda's name.
+# Every Lambda logs through backend/shared/obs.py (ADR-0068), which writes
+# with AWS Lambda Powertools Logger. Pinned in lambda_constraints.txt; its
+# only dependencies (jmespath, typing-extensions) are pinned there too.
+POWERTOOLS = "aws-lambda-powertools"
+
 LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
     "review_worker": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/unverified.py",
             "backend/agent/__init__.py",
             "backend/agent/nodes/__init__.py",
@@ -90,10 +96,11 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/kill_switch.py",
             "backend/shared/review_scope.py",
         ],
-        "packages": ["boto3", "pydantic>=2.0"],
+        "packages": [POWERTOOLS, "boto3", "pydantic>=2.0"],
     },
     "submit_review": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/model_request_budget.py",
             "backend/shared/baseline.py",
             "backend/shared/http.py",
@@ -108,10 +115,11 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/retention.py",
             "backend/shared/kill_switch.py",
         ],
-        "packages": ["boto3"],
+        "packages": [POWERTOOLS, "boto3"],
     },
     "create_upload": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/model_request_budget.py",
             "backend/shared/http.py",
             "backend/shared/uploads.py",
@@ -126,19 +134,22 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/clients/__init__.py",
             "backend/shared/http.py",
         ],
-        "packages": ["boto3"],
+        "packages": [POWERTOOLS, "boto3"],
     },
     "mark_review_failed": {
         "sources": [
+            "backend/shared/__init__.py",
+            "backend/shared/obs.py",
             "backend/__init__.py",
             "backend/lambdas/__init__.py",
             "backend/lambdas/mark_review_failed/__init__.py",
             "backend/lambdas/mark_review_failed/handler.py",
         ],
-        "packages": [],
+        "packages": [POWERTOOLS],
     },
     "get_demo": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/__init__.py",
             "backend/shared/http.py",
             "backend/__init__.py",
@@ -149,10 +160,11 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/__init__.py",
             "backend/shared/http.py",
         ],
-        "packages": [],
+        "packages": [POWERTOOLS],
     },
     "get_review": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/money_policy.py",
             "backend/shared/unverified.py",
             "backend/shared/model_request_budget.py",
@@ -185,10 +197,11 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/http.py",
         ],
         # report.py -> backend.shared.models.finding -> pydantic.
-        "packages": ["pydantic>=2.0"],
+        "packages": [POWERTOOLS, "pydantic>=2.0"],
     },
     "rule_engine": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/lambdas/rule_engine/resource_relationships.py",
             "backend/shared/model_request_budget.py",
             "backend/__init__.py",
@@ -218,13 +231,14 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
         ],
         # backend.shared.models.finding -> pydantic; hcl_eval decodes
         # jsonencode() expressions with python-hcl2 (ADR-0048).
-        "packages": ["pydantic>=2.0", "python-hcl2>=6.0"],
+        "packages": [POWERTOOLS, "pydantic>=2.0", "python-hcl2>=6.0"],
     },
     # Runs the Trivy binary from the trivy layer (scripts/build_trivy_layer.py,
     # ADR-0048). Structural module-source neutralization uses python-hcl2;
     # its version is pinned by lambda_constraints.txt.
     "scan": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/model_request_budget.py",
             "backend/__init__.py",
             "backend/lambdas/__init__.py",
@@ -236,10 +250,11 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/terraform_scope.py",
             "backend/shared/trivy_checks.py",
         ],
-        "packages": ["python-hcl2>=6.0"],
+        "packages": [POWERTOOLS, "python-hcl2>=6.0"],
     },
     "audit": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/model_request_budget.py",
             "backend/__init__.py",
             "backend/lambdas/__init__.py",
@@ -249,10 +264,11 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/__init__.py",
             "backend/shared/clients/__init__.py",
         ],
-        "packages": [],
+        "packages": [POWERTOOLS],
     },
     "finalize": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/unverified.py",
             "backend/shared/model_request_budget.py",
             "backend/__init__.py",
@@ -274,10 +290,11 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/stakeholder/pricing.py",
         ],
         # backend.shared.models.finding -> pydantic.
-        "packages": ["pydantic>=2.0"],
+        "packages": [POWERTOOLS, "pydantic>=2.0"],
     },
     "ingest": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/model_request_budget.py",
             "backend/shared/review_limits.py",
             "backend/__init__.py",
@@ -292,10 +309,11 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/terraform_scope.py",
         ],
         # Static HCL parsing (ADR-0027) — never a terraform binary.
-        "packages": ["python-hcl2>=6.0"],
+        "packages": [POWERTOOLS, "python-hcl2>=6.0"],
     },
     "deeper_review": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/money_policy.py",
             "backend/shared/unverified.py",
             "backend/agent/__init__.py",
@@ -345,7 +363,7 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/http.py",
         ],
         # Both HTTP admission and the background worker use this package.
-        "packages": ["pydantic>=2.0", "boto3"],
+        "packages": [POWERTOOLS, "pydantic>=2.0", "boto3"],
     },
     # The report chat (ADR-0050). ask_question makes the one paid model
     # call; it reuses retrieve.vector_search, which needs only the shared
@@ -356,6 +374,7 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
     # Region: an older one wouldn't know the s3vectors client.
     "ask_question": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/money_policy.py",
             "backend/shared/unverified.py",
             "backend/shared/model_request_budget.py",
@@ -400,11 +419,12 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/sanitize.py",
             "backend/shared/http.py",
         ],
-        "packages": ["boto3", "pydantic>=2.0"],
+        "packages": [POWERTOOLS, "boto3", "pydantic>=2.0"],
     },
     # Read-only transcript; no model code bundled.
     "list_questions": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/money_policy.py",
             "backend/shared/unverified.py",
             "backend/shared/model_request_budget.py",
@@ -435,21 +455,24 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/sanitize.py",
             "backend/shared/http.py",
         ],
-        "packages": ["pydantic>=2.0"],
+        "packages": [POWERTOOLS, "pydantic>=2.0"],
     },
     "spend_stop": {
         "sources": [
+            "backend/shared/__init__.py",
+            "backend/shared/obs.py",
             "backend/__init__.py",
             "backend/lambdas/__init__.py",
             "backend/lambdas/spend_stop/__init__.py",
             "backend/lambdas/spend_stop/handler.py",
         ],
-        "packages": [],
+        "packages": [POWERTOOLS],
     },
     # validate is listed too, so every Lambda builds the same way.
     # tests/backend/test_package_lambdas.py keeps these lists honest.
     "validate": {
         "sources": [
+            "backend/shared/obs.py",
             "backend/shared/unverified.py",
             "backend/__init__.py",
             "backend/lambdas/__init__.py",
@@ -463,7 +486,7 @@ LAMBDA_SPECS: dict[str, dict[str, list[str]]] = {
             "backend/shared/stakeholder/pricing.py",
         ],
         # Imports pydantic directly for ValidationError.
-        "packages": ["pydantic>=2.0"],
+        "packages": [POWERTOOLS, "pydantic>=2.0"],
     },
 }
 

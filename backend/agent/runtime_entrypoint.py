@@ -155,8 +155,9 @@ def _log_refusal(where: str, exc: Exception, payload: dict, client: Any = None) 
                 "mode": payload.get("mode", "initial"),
                 "type": type(exc).__name__,
                 "code": getattr(exc, "code", None),
+                # The cause's class name only: its message can echo input
+                # (ADR-0068). Takes effect on the next runtime rebuild.
                 "cause": type(exc.__cause__).__name__ if exc.__cause__ else None,
-                "cause_message": str(exc.__cause__)[:300] if exc.__cause__ else None,
                 "dispatched": getattr(budget, "dispatched", None),
                 "reserved_generation": getattr(budget, "reserved_generation", None),
                 "reserved_output_tokens": getattr(budget, "reserved_output_tokens", None),

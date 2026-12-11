@@ -191,12 +191,13 @@ resource "aws_iam_role_policy" "chat_access" {
   policy   = each.value.policy
 }
 
-# Created before the functions so the 7-day retention applies from the
-# first invocation (ADR-0050 §9; the chat logs carry no question text).
+# Created before the functions so retention applies from the first
+# invocation (ADR-0050 §9; the chat logs carry no question text). 30 days
+# like every other ArchiBrief Lambda (ADR-0068).
 resource "aws_cloudwatch_log_group" "chat" {
   for_each          = local.chat_functions
   name              = "/aws/lambda/${each.value.name}"
-  retention_in_days = 7
+  retention_in_days = var.lambda_log_retention_days
   tags              = var.tags
 }
 

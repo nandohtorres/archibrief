@@ -1,0 +1,88 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StepFunctionsListTheTwoReviewStateMachines",
+      "Effect": "Allow",
+      "Action": [
+        "states:DescribeStateMachine",
+        "states:ListExecutions"
+      ],
+      "Resource": [
+        "arn:aws:states:us-east-1:123456789012:stateMachine:archibrief-dev-review",
+        "arn:aws:states:us-east-1:123456789012:stateMachine:archibrief-dev-deeper-review"
+      ]
+    },
+    {
+      "Sid": "StepFunctionsReadTheirExecutions",
+      "Effect": "Allow",
+      "Action": [
+        "states:DescribeExecution",
+        "states:DescribeStateMachineForExecution",
+        "states:GetExecutionHistory"
+      ],
+      "Resource": [
+        "arn:aws:states:us-east-1:123456789012:execution:archibrief-dev-review:*",
+        "arn:aws:states:us-east-1:123456789012:execution:archibrief-dev-deeper-review:*"
+      ]
+    },
+    {
+      "Sid": "LogsReadAndQueryArchiBriefGroupsOnly",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogStreams",
+        "logs:FilterLogEvents",
+        "logs:GetLogEvents",
+        "logs:GetLogGroupFields",
+        "logs:GetLogRecord",
+        "logs:StartQuery"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/archibrief-dev-*",
+        "arn:aws:logs:us-east-1:123456789012:log-group:/aws/states/archibrief-dev-*"
+      ]
+    },
+    {
+      "Sid": "ReadOnlyLogsActionsThatCannotBeScoped",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogGroups",
+        "logs:DescribeQueryDefinitions",
+        "logs:GetQueryResults"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NeverDataStoresWritesOrRoleChaining",
+      "Effect": "Deny",
+      "Action": [
+        "bedrock:*",
+        "bedrock-agentcore:*",
+        "dynamodb:*",
+        "iam:*",
+        "kms:*",
+        "lambda:*",
+        "logs:Associate*",
+        "logs:Create*",
+        "logs:Delete*",
+        "logs:Put*",
+        "logs:StartLiveTail",
+        "logs:Tag*",
+        "logs:Untag*",
+        "s3:*",
+        "s3vectors:*",
+        "secretsmanager:*",
+        "ssm:*",
+        "states:Create*",
+        "states:Delete*",
+        "states:Redrive*",
+        "states:Send*",
+        "states:Start*",
+        "states:Stop*",
+        "states:Update*",
+        "sts:*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

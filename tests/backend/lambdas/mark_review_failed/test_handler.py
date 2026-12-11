@@ -88,3 +88,45 @@ def test_input_without_review_id_is_ignored(table):
 )
 def test_failure_code_mapping(status, error, code):
     assert failure_code_for(status, error) == code
+
+
+# --- Step logs (ADR-0068) ---------------------------------------------------
+
+REVIEW_ID = "5f0c7c1e-3a7b-4d47-9a43-0d6b8f2b1c11"
+
+
+def _log_lines(capsys) -> list[dict]:
+    return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+
+
+def test_a_dead_execution_writes_the_reviews_only_finished_line(table, capsys):
+    table.put_item(Item={"reviewId": REVIEW_ID, "status": "pending"})
+
+    handler(_event("TIMED_OUT", review_id=REVIEW_ID, error="States.Timeout"), None, table=table)
+
+    lines = _log_lines(capsys)
+    (finished,) = [line for line in lines if line["event"] == "review.finished"]
+    assert finished["review_id"] == REVIEW_ID
+    assert finished["outcome"] == "failed"
+    assert finished["reason_code"] == "timed_out"
+    assert finished["status"] == "TIMED_OUT"
+    assert [line["event"] for line in lines if line["event"].startswith("step.")] == [
+        "step.entry",
+        "step.exit",
+    ]
+    # The execution's error cause is never logged.
+    assert "internal detail" not in json.dumps(lines)
+
+
+def test_an_already_final_review_gets_no_second_finished_line(table, capsys):
+    # The worker already wrote review.finished when it failed the review.
+    table.put_item(Item={"reviewId": REVIEW_ID, "status": "failed"})
+
+    handler(_event("FAILED", review_id=REVIEW_ID, error="States.TaskFailed"), None, table=table)
+
+    lines = _log_lines(capsys)
+    assert not [line for line in lines if line["event"] == "review.finished"]
+    exit_ = lines[-1]
+    assert exit_["event"] == "step.exit"
+    assert exit_["outcome"] == "skipped"
+    assert exit_["reason_code"] == "already_final"

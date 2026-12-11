@@ -260,10 +260,13 @@ def _unchecked(reason):
     return {"status": _UNCHECKED, "reason_code": reason, "keep": True, "neutralize_fix": False}
 
 
+_VERDICTS = frozenset({"supported", "contradicted", "insufficient_evidence"})
+
+
 def _one_verdict(verdict, candidate, supplied):
     if set(verdict) != _REQUIRED:
         raise ValueError("invalid fields")
-    if verdict["verdict"] not in {"supported", "contradicted", "insufficient_evidence"}:
+    if verdict["verdict"] not in _VERDICTS:
         raise ValueError("unknown verdict")
     if type(verdict["remediation_applicable"]) is not bool:
         raise ValueError("invalid applicability")
@@ -333,16 +336,17 @@ def verdict_decisions(result: object, supplied: dict) -> dict:
         try:
             decisions[fid] = _one_verdict(items[0], candidates[fid], supplied)
         except (ValueError, TypeError, KeyError) as exc:
-            # Which check failed (fixed strings from _one_verdict); no model text.
+            # The exception's class name only: its message can quote model
+            # output (for example a conversion error). The verdict only when
+            # it is one of the three known values (ADR-0068).
+            verdict = items[0].get("verdict") if isinstance(items[0], dict) else None
             print(
                 json.dumps(
                     {
                         "event": "finding_verification_invalid_verdict",
                         "finding_id": _log_id(fid),
-                        "check": str(exc)[:60],
-                        "verdict": str(items[0].get("verdict"))[:30]
-                        if isinstance(items[0], dict)
-                        else None,
+                        "error_type": type(exc).__name__,
+                        "verdict": verdict if verdict in _VERDICTS else None,
                     }
                 )
             )
@@ -373,7 +377,6 @@ def _log_error(stage: str, exc: Exception, state: dict, supplied: dict) -> dict:
         "type": type(exc).__name__,
         "code": str(getattr(exc, "code", "") or "")[:80] or None,
         "cause": type(exc.__cause__).__name__ if exc.__cause__ else None,
-        "message": None if getattr(exc, "code", None) else str(exc)[:200],
         "dispatched": getattr(budget, "dispatched", None),
         "reserved_generation": getattr(budget, "reserved_generation", None),
         "reserved_output_tokens": getattr(budget, "reserved_output_tokens", None),
