@@ -191,7 +191,7 @@ something merely not shown in the submitted files.
 
 - Rule findings carry a concern and subject through
   `backend/shared/stakeholder/presentation.py`. The frontend's
-  `lib/stakeholder-brief.ts` owns curated wording and tiers. Farm comparisons and
+  `lib/stakeholder-brief.ts` owns curated wording and tiers. Hotel comparisons and
   scenes appear only where a curated rule concern has one.
 - Model/reviewer plain-language summaries remain labelled by source and do not
   acquire a rule analogy. Unknown concerns use the technical summary fallback.
