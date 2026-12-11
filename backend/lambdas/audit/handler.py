@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from backend.shared import obs
 from backend.shared.clients import DynamoDBClient
 from backend.shared.retention import review_expires_at
 
@@ -61,6 +62,7 @@ class AuditTableNotConfigured(Exception):
     pass
 
 
+@obs.step("audit")
 def handler(event, context):
     entry = build_audit_entry(event)
     table_name = os.environ.get("AUDIT_TABLE_NAME")

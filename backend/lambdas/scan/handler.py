@@ -31,11 +31,11 @@ import re
 import shutil
 import subprocess
 import tempfile
-import time
 from pathlib import Path, PurePosixPath
 
 import hcl2
 
+from backend.shared import obs
 from backend.shared.archive import IngestRejected, extract_archive
 from backend.shared.clients import S3Client
 from backend.shared.terraform_scope import scoped_key
@@ -63,10 +63,6 @@ _RESOURCE_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 # count / for_each instances: name[0] or name["key"]. The findings are
 # about the resource block, so the index is dropped.
 _INSTANCE_INDEX = re.compile(r'\[(?:\d+|"(?:[^"\\]|\\.)*")\]')
-
-
-def _log(review_id: str | None, stage: str, **fields: object) -> None:
-    print(json.dumps({"lambda": "scan", "review_id": review_id, "stage": stage, **fields}))
 
 
 def _is_local_inside(source: str, file_dir: Path, root: Path) -> bool:
@@ -320,9 +316,23 @@ def scan_files(scan_dir: str, files: list[str], trivy_path: str | None = None) -
     }
 
 
+def _exit_fields(result: object) -> dict:
+    if not isinstance(result, dict):
+        return {}
+    status = result.get("status")
+    results = result.get("results")
+    return {
+        # The review continues without the scanner, so "unavailable" is a
+        # fallback, not a failure.
+        "outcome": "ok" if status == "complete" else "fallback",
+        "scanner_status": status,
+        "scanner_results": len(results) if isinstance(results, list) else None,
+        "reason_code": result.get("reason"),
+    }
+
+
+@obs.step("scan", result_fields=_exit_fields)
 def handler(event: dict, _context: object, s3_client: S3Client | None = None) -> dict:
-    review_id = event.get("review_id")
-    started = time.monotonic()
     work_dir = tempfile.mkdtemp(prefix="archibrief-scan-")
     try:
         client = s3_client or S3Client(bucket=event["report_bucket"])
@@ -346,12 +356,4 @@ def handler(event: dict, _context: object, s3_client: S3Client | None = None) ->
         result = {"status": "unavailable", "tool": "trivy", "reason": type(exc).__name__}
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
-    _log(
-        review_id,
-        "done",
-        status=result["status"],
-        reason=result.get("reason"),
-        results=len(result.get("results", [])),
-        seconds=round(time.monotonic() - started, 2),
-    )
     return result

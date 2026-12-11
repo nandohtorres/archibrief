@@ -21,6 +21,8 @@ from typing import Any
 import boto3
 from botocore.exceptions import ClientError
 
+from backend.shared import obs
+
 # Step Functions error name -> public failure code the frontend maps to a
 # friendly message. Anything unlisted is "internal_error".
 FAILURE_CODES: dict[str, str] = {
@@ -52,16 +54,27 @@ def _review_id_from(detail: dict[str, Any]) -> str | None:
     return review_id if isinstance(review_id, str) and review_id else None
 
 
+def _exit_fields(result: object) -> dict:
+    updated = isinstance(result, dict) and result.get("updated") is True
+    return {"outcome": "ok" if updated else "skipped"}
+
+
+@obs.step("mark_review_failed", result_fields=_exit_fields)
 def handler(event: dict, _context: object, table: Any | None = None) -> dict:
     detail = event.get("detail") or {}
     status = detail.get("status")
+    # The execution's status only; never its error or cause text.
+    obs.note(status=status if status in _TERMINAL_FAILURE_STATUSES else "other")
     if status not in _TERMINAL_FAILURE_STATUSES:
+        obs.note(reason_code="ignored_status")
         return {"updated": False, "reason": f"ignored status {status!r}"}
 
     review_id = _review_id_from(detail)
     if review_id is None:
-        print(json.dumps({"event": "mark_failed_no_review_id", "status": status}))
+        obs.event("mark_failed_no_review_id", status=status)
+        obs.note(reason_code="no_review_id")
         return {"updated": False, "reason": "no review_id in execution input"}
+    obs.bind(review_id=review_id, execution_name=f"review-{review_id}")
 
     code = failure_code_for(status, detail.get("error"))
     table = table or boto3.resource("dynamodb").Table(os.environ["REVIEWS_TABLE_NAME"])
@@ -82,8 +95,15 @@ def handler(event: dict, _context: object, table: Any | None = None) -> dict:
         )
     except ClientError as exc:
         if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            # The worker already finished this review (and wrote its own
+            # review.finished line), or it no longer exists.
+            obs.note(reason_code="already_final")
             return {"updated": False, "reason": "review missing or already complete"}
         raise
 
-    print(json.dumps({"event": "review_marked_failed", "review_id": review_id, "code": code}))
+    obs.event("review_marked_failed", code=code)
+    # The execution itself died (timeout, crash, abort): this is the only
+    # review.finished line this review gets.
+    obs.review_finished(outcome="failed", reason_code=code, status=status)
+    obs.note(reason_code=code)
     return {"updated": True, "review_id": review_id, "failure_code": code}

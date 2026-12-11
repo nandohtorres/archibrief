@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from backend.agent.nodes.preflight import FIELD_LABELS
+from backend.shared import obs
 from backend.shared.analysis_quality import public_analysis_quality
 from backend.shared.architecture_links import link_findings
 from backend.shared.clients import DynamoDBClient, S3Client
@@ -120,11 +121,18 @@ def place_findings(graph: object, findings: list[Finding]) -> dict | None:
     try:
         return link_findings(graph, [f.model_dump(mode="json") for f in findings])
     except Exception as exc:  # noqa: BLE001 - any failure just drops the diagram
-        print(json.dumps({"event": "architecture_failed", "error": type(exc).__name__}))
+        obs.event("architecture_failed", kind=type(exc).__name__)
         return None
 
 
+def _entry_count(event: object) -> int | None:
+    findings = event.get("findings") if isinstance(event, dict) else None
+    return len(findings) if isinstance(findings, list) else None
+
+
+@obs.step("finalize")
 def handler(event, context):
+    obs.note(findings_in=_entry_count(event))
     review_id = event["review_id"]
     findings = [Finding.model_validate(f) for f in event["findings"]]
     baseline_answers = assemble_baseline_answers(

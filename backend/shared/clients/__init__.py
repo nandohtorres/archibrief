@@ -595,14 +595,19 @@ class GuardrailsClient:
         )
         return response["action"] == "NONE"
 
-    def assess(self, text: str) -> GuardrailVerdict:
+    def assess(self, text: str, *, guard_content: bool = False) -> GuardrailVerdict:
         """check(), plus which filters fired, for the chat's stage-7 log
-        (ADR-0050). Fails closed: any action other than NONE is a block."""
+        (ADR-0050) and the review input screen's log (ADR-0068). Fails
+        closed: any action other than NONE is a block. ``guard_content``
+        sends the same qualifier check() does for INPUT."""
+        block: dict[str, Any] = {"text": text}
+        if guard_content:
+            block["qualifiers"] = ["guard_content"]
         response = self._client.apply_guardrail(
             guardrailIdentifier=self.guardrail_id,
             guardrailVersion=self.guardrail_version,
             source="INPUT",
-            content=[{"text": {"text": text}}],
+            content=[{"text": block}],
         )
         filters: list[str] = []
         for assessment in response.get("assessments") or []:
