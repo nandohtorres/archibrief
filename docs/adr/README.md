@@ -1,6 +1,6 @@
 # ArchiBrief — Architecture Decision Records
 
-> **Status, 2026-12-09:** ADR-0062 (Stakeholder Brief) shipped in #67. ADR-0061's size and cost admission went live in #71. ADR-0063's verifier is built but switched off after its live trials (#73, #74). ADR-0064's redesign shipped in #88 and #89, with an amendment recording what changed from the plan. See [current status](../current-status.md).
+> **Status, 2026-12-10:** ADR-0062 (Stakeholder Brief) shipped in #67. ADR-0061's size and cost admission went live in #71. ADR-0063's verifier is built but switched off after its live trials (#73, #74). ADR-0064's redesign shipped in #88 and #89, with an amendment recording what changed from the plan. ADR-0065 to ADR-0067 record the 2026-12-10 review-page changes (#101 to #109). See [current status](../current-status.md).
 
 One short, atomic file per real decision — Context / Decision /
 Consequences / Status, following the standard ADR format (Michael
@@ -83,3 +83,6 @@ File names are `NNNN-title.md`; ADRs reference each other as `ADR-NNNN`.
 | [ADR-0062](0062-stakeholder-brief.md) | Stakeholder Brief: severity-first rows with Risk / Work proposed / Helps prevent / Still exposed; farm analogies only for supported rule concerns; commitment tiers ($ Light, $$ Moderate, $$$ Major, Needs scoping) instead of prices; dollar amounts filtered from the view, chat answers and downloads (raw saved data kept); reviewer corrections beside the finding | Accepted (shipped 2026-11-16, PR #67), supersedes 0051 presentation |
 | [ADR-0063](0063-bounded-finding-verification.md) | Bounded independent verification of model findings; shared cost/time/output limits; citation integrity and semantic support; ships switched off | Built and switched off after two failed live trials (#73, #74) |
 | [ADR-0064](0064-review-page-and-site-redesign.md) | Findings-first redesign with shared layout tokens, one architecture graph per review, and exact finding highlights | Accepted (shipped 2026-12-09, PRs #88 and #89; amended 2026-12-09) |
+| [ADR-0065](0065-one-findings-layout-for-both-readers.md) | One findings layout for both readers: list and open finding side by side in a fixed-height card on wide screens, one finding at a time on phones | Accepted (shipped 2026-12-10, PRs #101 and #102) |
+| [ADR-0066](0066-uncluttered-header-and-tonal-new-review-button.md) | Header keeps only New review, theme and Back to top; tonal New review button; homepage hero up 16px | Accepted (shipped 2026-12-10, PRs #104 to #107) |
+| [ADR-0067](0067-results-first-review-page.md) | Results first: reader switch above the findings, verdict box with counts and severity bar (never "safe"), compact title card, separate HTML/PDF/JSON buttons, phones open on the list | Accepted (shipped 2026-12-10, PRs #108 and #109)
