@@ -43,8 +43,11 @@ the owner approved its open decisions on 2026-12-11.
    allowlist ([observability.md](../observability.md)). A string field must
    match `^[A-Za-z0-9_.:/-]{1,128}$` or it is written as `"invalid"`; IDs must
    be UUIDs; a line is at most 2 KB; an exception is logged by class name and
-   AWS error code only. Logging can never fail a review. v1 only ever adds
-   fields.
+   AWS error code only, then re-raised as `StepFailed(<class name>)` with no
+   message or cause, so neither the Lambda runtime's error line nor Step
+   Functions history can carry an echoed input (the two workers, whose own
+   exceptions are fixed messages, keep theirs). Logging can never fail a
+   review. v1 only ever adds fields.
 4. **Correlation:** the worker adds a `_trace` block (review ID, its request
    ID, `review-<id>` execution name, attempt) to every child payload; the
    child's wrapper reads and removes it. The worker logs each child's request

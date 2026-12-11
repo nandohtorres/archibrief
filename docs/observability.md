@@ -29,9 +29,18 @@ a log-reading agent uses the read-only role.
   name, attempt) to every child Lambda payload. The child's `obs.step` reads it
   and removes it before the handler runs, so child lines carry the review ID.
 - `review.finished` is written once per review: by the worker at the end of
-  phase `initial` on every path, or by `mark-review-failed` when the execution
-  itself died (timeout, crash, abort). A review the worker already finished
-  gets no second line.
+  phase `initial` on every path that returns, or by `mark-review-failed` when
+  the execution itself died (timeout, crash, abort, or an exception out of the
+  worker). A review the worker already finished gets no second line. A run
+  that finds the review already complete or expired writes none: nothing ran.
+- An exception that escapes a handler is logged by class name, then
+  re-raised as `StepFailed("<class name>")` with no message and no chained
+  cause. The Lambda runtime prints an unhandled exception's message and
+  traceback to CloudWatch, and Step Functions keeps it in execution history;
+  a pydantic, botocore or parser message there could echo customer input.
+  The review worker and Go deeper worker keep their own exceptions
+  (`redact_errors=False`): they raise only fixed-message envelope errors and
+  catch everything else themselves.
 
 ## Line format
 
@@ -56,7 +65,7 @@ in a code field is written as `"invalid"`. IDs must be UUIDs, else
 | `function_request_id` | code | Lambda lines | The Lambda request ID. Pairs an entry with its exit |
 | `cold_start` | bool | Lambda lines | First invocation of this container |
 | `review_id` | uuid | when known | The review |
-| `job_id`, `finding_id` | code | Go deeper | The deeper job and parent finding |
+| `job_id`, `finding_id` | 32 hex chars, `^[A-Za-z0-9_-]{1,64}$` | Go deeper | The deeper job and parent finding, else `"invalid"` |
 | `execution_name` | code | worker, mark-review-failed | `review-<review_id>` (the Step Functions execution name) |
 | `parent_request_id` | code | child stages | The worker's request ID, from `_trace` |
 | `child_request_id` | code | worker stage exit | The child Lambda's request ID (from the invoke response) |
@@ -75,7 +84,7 @@ in a code field is written as `"invalid"`. IDs must be UUIDs, else
 | `model_id` | code | reasoning exit | The model the request was admitted for |
 | `model_outcome` | code | reasoning exit, `review.finished` | `not_invoked`, `unknown`, `completed`, ... |
 | `input_tokens`, `output_tokens`, `est_cost_micro_usd`, `retries` | int | reserved | Allowed by the schema; not written by the worker yet (phase 2) |
-| `guardrail_filters` | list of codes, max 10 | input_screen exit, `review.finished` | Guardrails filter type names, e.g. `PROMPT_ATTACK`, `topic:<name>` |
+| `guardrail_filters` | list of codes, max 10 | input_screen exit, `review.finished` | Guardrails filter type names: content filters (`PROMPT_ATTACK`), `topic:<name>`, `word:custom`, `word:<managed list>`, `pii:<type>`, `regex:<name>`. Never the matched text |
 | `quality_outcome`, `reason_codes` | code, list | `review.finished` | From `analysis_quality` |
 | `stage_ms` | map step to int | `review.finished` | Per-stage durations in the worker |
 | `truncated` | bool | when cut | The line hit the 2 KB cap; optional fields were dropped |
@@ -210,10 +219,13 @@ What it can do:
 - CloudWatch Logs: read and run Logs Insights queries on
   `/aws/lambda/archibrief-dev-*`, `/aws/states/archibrief-dev-*` and the
   AgentCore runtime group (`/aws/bedrock-agentcore/runtimes/archibrief_dev-*`).
-- `logs:DescribeLogGroups`, `DescribeQueries`, `DescribeQueryDefinitions` and
-  `StopQuery` on `*`: the IAM Service Authorization Reference lists no
-  resource type for them, so they can't be scoped. All four are read-only or
-  stop a query.
+- `logs:DescribeLogGroups`, `DescribeQueries`, `DescribeQueryDefinitions`,
+  `GetQueryResults` and `StopQuery` on `*`. The IAM Service Authorization
+  Reference lists no resource type for the first three and `StopQuery`.
+  `GetQueryResults` is also on `*` because it is called with only a query ID
+  (sources disagree on whether it can be scoped, and a wrong scope would
+  break every query); it only returns results of a query whose ID the caller
+  already has. All five are read-only or stop a query.
 
 What it can't do: anything in DynamoDB, S3, S3 Vectors, Secrets Manager, SSM,
 KMS, Bedrock, AgentCore or Lambda; any write to logs or Step Functions; Live
@@ -224,7 +236,10 @@ Safety properties:
 
 - **Trust:** only the owner's `AWSReservedSSO_ArchiBriefDeploy_*` SSO role in
   the account (`aws:PrincipalArn` condition, the pattern IAM Identity Center
-  documents; it survives a permission-set reprovision). The session name must
+  documents; it survives a permission-set reprovision, and the `*` before
+  the role name also matches the region path segment Identity Center adds
+  outside us-east-1). The session name is chosen by the caller, so the
+  prefix is attribution, not a control. The session name must
   start with `human-` or `agent-`, so CloudTrail shows who read what.
 - **Short sessions:** maximum session duration 1 hour (the IAM minimum). An
   agent should ask for 15 minutes (`--duration-seconds 900`).
