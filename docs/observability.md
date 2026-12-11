@@ -10,6 +10,12 @@ the review ID, the outcome, a reason code and the duration, and never any
 customer content. One saved query traces a review end to end; another finds
 the step that started and never finished.
 
+**Scope of the "no customer content" promise:** it covers the Lambda and Step
+Functions log groups written through `obs`. The AgentCore runtime's own log
+group (`/aws/bedrock-agentcore/runtimes/archibrief_dev-*`) is **excluded
+until phase 2**: its events have not been audited to the same rules, so the
+read-only log reader role can't read it.
+
 This page is the contract for anyone, or anything, that reads these logs: the
 field dictionary, the event list, the privacy rules, the saved queries and how
 a log-reading agent uses the read-only role.
@@ -174,6 +180,14 @@ and created by Terraform (`aws_cloudwatch_query_definition`, free) as
 `ArchiBrief/archibrief-dev/<file name>` in the CloudWatch console. They search
 every ArchiBrief Lambda and Step Functions log group.
 
+They are **off by default** (`saved_log_queries_enabled = false`), so a plan
+never needs permissions the deploy role lacks. To turn them on: add the
+`LogsInsightsSavedQueries` statement from
+`infra/environments/dev/deploy-role-policy.example.json` to the
+`ArchiBriefDeploy` permission set and reprovision it, then set
+`saved_log_queries_enabled = true` in `terraform.tfvars` and plan and apply.
+Until then the same files can be pasted into Logs Insights by hand.
+
 | File | Answers |
 |---|---|
 | `01-trace-one-review` | Every line for one review, in order (replace `REVIEW_ID`) |
@@ -217,15 +231,18 @@ What it can do:
   executions and execution history. History is identifiers and statuses only
   by design.
 - CloudWatch Logs: read and run Logs Insights queries on
-  `/aws/lambda/archibrief-dev-*`, `/aws/states/archibrief-dev-*` and the
-  AgentCore runtime group (`/aws/bedrock-agentcore/runtimes/archibrief_dev-*`).
-- `logs:DescribeLogGroups`, `DescribeQueries`, `DescribeQueryDefinitions`,
-  `GetQueryResults` and `StopQuery` on `*`. The IAM Service Authorization
-  Reference lists no resource type for the first three and `StopQuery`.
-  `GetQueryResults` is also on `*` because it is called with only a query ID
-  (sources disagree on whether it can be scoped, and a wrong scope would
-  break every query); it only returns results of a query whose ID the caller
-  already has. All five are read-only or stop a query.
+  `/aws/lambda/archibrief-dev-*` and `/aws/states/archibrief-dev-*` only. The
+  AgentCore runtime group is excluded until phase 2 (see the scope note at
+  the top).
+- `logs:DescribeLogGroups`, `DescribeQueryDefinitions` and `GetQueryResults`
+  on `*`. The IAM Service Authorization Reference lists no resource type for
+  the first two. `GetQueryResults` is also on `*` because it is called with
+  only a query ID (sources disagree on whether it can be scoped, and a wrong
+  scope would break every query); it only returns results of a query whose
+  ID the caller already has.
+- No `DescribeQueries` or `StopQuery`: they would show or stop other people's
+  queries. The agent keeps the query IDs that `StartQuery` returned to it, and
+  a Logs Insights query stops on its own after 60 minutes at most.
 
 What it can't do: anything in DynamoDB, S3, S3 Vectors, Secrets Manager, SSM,
 KMS, Bedrock, AgentCore or Lambda; any write to logs or Step Functions; Live
@@ -234,13 +251,15 @@ chaining). An explicit deny covers these on top of the allowlist.
 
 Safety properties:
 
-- **Trust:** only the owner's `AWSReservedSSO_ArchiBriefDeploy_*` SSO role in
-  the account (`aws:PrincipalArn` condition, the pattern IAM Identity Center
-  documents; it survives a permission-set reprovision, and the `*` before
-  the role name also matches the region path segment Identity Center adds
-  outside us-east-1). The session name is chosen by the caller, so the
-  prefix is attribution, not a control. The session name must
-  start with `human-` or `agent-`, so CloudTrail shows who read what.
+- **Trust:** only the owner's `ArchiBriefDeploy` SSO role in the account, by
+  two `aws:PrincipalArn` patterns: `.../sso.amazonaws.com/AWSReservedSSO_ArchiBriefDeploy_*`
+  (Identity Center in us-east-1) and `.../sso.amazonaws.com/*/AWSReservedSSO_ArchiBriefDeploy_*`
+  (the region path segment it adds elsewhere). This is the pattern IAM
+  Identity Center documents, and it survives a permission-set reprovision.
+  Don't create another permission set whose name starts with
+  `ArchiBriefDeploy_`: it would match too. The session name must start with
+  `human-` or `agent-` so CloudTrail shows who read what; the caller chooses
+  it, so it is attribution, not a control.
 - **Short sessions:** maximum session duration 1 hour (the IAM minimum). An
   agent should ask for 15 minutes (`--duration-seconds 900`).
 - **Permission boundary:** `archibrief-dev-log-reader-boundary`, the same
@@ -277,8 +296,14 @@ a trust policy names the account rather than one role ARN.
 
 ### How a person or an agent uses it
 
-The owner mints short credentials and hands only those to the agent; the
-agent never sees the deploy profile:
+> **Important:** an agent only ever receives short-lived log-reader
+> credentials that the owner mints for it. Never give an agent the deploy
+> profile, an SSO session or any deploy credentials, not even to let it
+> assume the reader role itself. With deploy credentials an agent could
+> change infrastructure; with reader credentials it can only read logs.
+
+The owner mints the credentials in their own terminal and passes only the
+three values (access key, secret, session token) to the agent:
 
 ```powershell
 aws sts assume-role --profile archibrief-deploy `

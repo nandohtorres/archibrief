@@ -62,16 +62,25 @@ the owner approved its open decisions on 2026-12-11.
    stays at 90. All inside the privacy draft's range.
 7. **Nine saved Logs Insights queries**, checked in under
    `infra/modules/observability/queries/` and created by Terraform
-   (`aws_cloudwatch_query_definition`). **Three pipeline alarms** behind
+   (`aws_cloudwatch_query_definition`) once `saved_log_queries_enabled` is set
+   to true after the permission-set update (default false). **Three pipeline alarms** behind
    `pipeline_alarms_enabled`, default `false`.
 8. **A separate read-only role, `archibrief-dev-log-reader`**, for people and
    a future log-reading agent: Step Functions read on the two ArchiBrief state
-   machines, CloudWatch Logs read and Logs Insights on the ArchiBrief groups,
-   no DynamoDB, S3 or write access, `sts:*` denied, 1-hour maximum session,
+   machines, CloudWatch Logs read and Logs Insights on the ArchiBrief Lambda
+   and Step Functions groups, no DynamoDB, S3 or write access, no
+   `DescribeQueries` or `StopQuery`, `sts:*` denied, 1-hour maximum session,
    trusted only to the `ArchiBriefDeploy` SSO role with a `human-*` or
    `agent-*` session name, and capped by its own permission boundary. The
    owner creates it by hand; the deploy permission set gains only
-   `sts:AssumeRole` on that role and the three saved-query actions.
+   `sts:AssumeRole` on that role and the three saved-query actions. An agent
+   only ever receives short-lived reader credentials minted by the owner,
+   never deploy credentials.
+9. **Scope of the content promise.** "No customer content" covers the Lambda
+   and Step Functions groups written through `obs`. The AgentCore runtime's
+   log group is excluded, and the reader role can't read it, until phase 2
+   audits its events. The verifier's two log lines that quoted exception
+   text (`finding_verification.py`) now keep the class name only.
 
 ## Alternatives considered
 
@@ -113,3 +122,5 @@ the owner approved its open decisions on 2026-12-11.
   query traces a review end to end.
 - The owner must apply IAM by hand: the deploy permission set's two new
   statements, and the log reader role.
+- Logs already in the groups raised from 7 to 30 days are kept 30 days too:
+  CloudWatch applies a retention change to existing events.
