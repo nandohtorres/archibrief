@@ -9,6 +9,7 @@ import { actionLabels, assessmentFor } from "@/lib/assessment";
 import type { ArchitectureLayout } from "@/lib/architecture";
 import type { FindingPlacement } from "@/lib/review-selection";
 import {
+  COMPARISON_LABEL,
   EVIDENCE_STATE_LABELS,
   MONEY_NOTE,
   SAFETY_SENTENCE,
@@ -197,7 +198,7 @@ function BriefFinding({
           <h5>{risk.heading}</h5>
           {risk.analogy && (
             <div className="plain-terms">
-              <h6>In farm terms</h6>
+              <h6>{COMPARISON_LABEL}</h6>
               <p>{risk.analogy}</p>
               {risk.scene && <BriefScene scene={risk.scene} />}
             </div>

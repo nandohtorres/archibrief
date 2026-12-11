@@ -1,4 +1,4 @@
-// Draws the Stakeholder Brief's farm pictures (data: lib/brief-scenes.ts).
+// Draws the Stakeholder Brief's hotel pictures (data: lib/brief-scenes.ts).
 // Pictures are illustrations, not a map of the system.
 
 import { SCENES, type SceneItem, type ScenePanelData } from "@/lib/brief-scenes";

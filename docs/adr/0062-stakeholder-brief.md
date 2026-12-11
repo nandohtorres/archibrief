@@ -32,6 +32,9 @@ it prevents and what stays exposed, in that order.
    plain summary with no analogy. Each curated card states what the
    evidence shows ("not turned on in the submitted files" is not
    "confirmed off").
+   *Amended 2026-12-11:* the comparisons and pictures now use a hotel
+   instead of a farm, under the same rules. See ADR-0064, "Amendment
+   (2026-12-11)".
 4. **Commitment tiers instead of prices.** `$ Light`, `$$ Moderate`,
    `$$$ Major` or Needs scoping, with "Bigger if…" notes. A tier means
    setup plus ongoing commitment, so a standby database stays Major. The

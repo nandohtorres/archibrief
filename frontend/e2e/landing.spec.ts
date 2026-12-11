@@ -1,7 +1,7 @@
 // The landing page above the submission flow, and how submissions answer
 // when they are paused or refused.
 import { expect, test } from "@playwright/test";
-import { BRIEF_ENTRIES } from "../lib/stakeholder-brief";
+import { BRIEF_ENTRIES, COMPARISON_LABEL } from "../lib/stakeholder-brief";
 import bankReport from "../public/demos/reports/breach-pattern.json";
 import { FIXTURE_URL, LIVE_URL, PUBLIC_URL } from "../playwright.config";
 import { fillSubmission } from "./support/submission";
@@ -74,7 +74,7 @@ test.describe("landing page", () => {
     const entry = BRIEF_ENTRIES.ec2_imdsv2;
     await expect(cards).toContainText(entry.title);
     await expect(cards).toContainText(entry.risk);
-    await expect(cards.getByText("In farm terms", { exact: true })).toHaveCount(0);
+    await expect(cards.getByText(COMPARISON_LABEL, { exact: true })).toHaveCount(0);
     await expect(cards).toContainText(entry.work);
     await expect(example.getByRole("button", { name: /simple|detailed/i })).toHaveCount(0);
     const map = page.getByRole("region", { name: "Architecture drawn from the code" });

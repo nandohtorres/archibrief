@@ -1,10 +1,10 @@
 # ADR 0064: Review-Page and Site Redesign (Findings First, One Map, Shared Layout Rules)
 
-**Status:** Accepted (shipped 2026-12-09 in PR #88, 60c9736; round-2 polish in PR #89, 3f48acf). The shipped design differs from the plan below in the ways listed under "Amendment (2026-12-09)".
+**Status:** Accepted (shipped 2026-12-09 in PR #88, 60c9736; round-2 polish in PR #89, 3f48acf). The shipped design differs from the plan below in the ways listed under "Amendment (2026-12-09)". The comparison world was closed on 2026-12-11 (hotel; see "Amendment (2026-12-11)").
 
 It extends ADR-0062: the Stakeholder Brief wording rules stay as they are.
-The everyday-comparison world (farm or hotel) is still **open** (see
-"Open decisions").
+The everyday-comparison world was closed on 2026-12-11: hotel, not farm
+(see "Amendment (2026-12-11)").
 
 ## Context
 
@@ -150,13 +150,103 @@ follows. Step 8 of PR #88 was a polish pass from Fernando's review, and PR
   `docs/feature-map.md` is not on `master` yet (PR #84), so its redesign
   entries are deferred to that PR.
 
+## Amendment (2026-12-11): hotel comparisons
+
+This closes the "Comparison world" open decision. The Stakeholder Brief's
+everyday comparisons, pictures and section label ("In hotel terms") now
+use a hotel instead of a farm. ADR-0062's rules are unchanged: same
+facts, same "we haven't confirmed" cautions, and the twelve concerns with
+no fair comparison still have none.
+
+**The reader test was not run.** The rule above asked for a five-person
+reader test before the hotel could replace the farm. Fernando waived it
+and chose the hotel on a scored analysis instead: 4.3 for the hotel
+against 3.1 for the farm, out of 5, weighted by the 28 catalog entries
+that carry a comparison. His reasoning: if the hotel is better in most
+situations, proceed. The analysis found that:
+
+- far more readers have stayed in a hotel than worked on a farm;
+- key cards that open only the rooms a job needs are least privilege
+  almost word for word, and access findings are the largest group;
+- the farm catalog had already borrowed a front desk, a shop, an office, a
+  master key and a county limit, so one world now holds every entry;
+- a hotel holds customer data, takes payments and has staff with
+  different access, so serious findings don't read as quaint.
+
+The hotel scored lower than the farm in one category (standby and
+placement: 3 against 4) and tied in two (backups, encryption at rest).
+This is a judgement on analysis, not reader evidence. If readers later
+misread a comparison, fix that line in the hotel world rather than
+switching back. `COMPARISON_LABEL` in `frontend/lib/stakeholder-brief.ts`
+holds the label, and a unit test fails if farm words return to any
+comparison, picture or protection job. Two names changed with it: the
+"Gate rules" protection job is now "Door rules", and the internal picture
+key `standby-barn` is now `standby-site`.
+
+### Cloud-to-hotel mapping
+
+Use one hotel element per cloud idea for every new comparison.
+
+| Cloud idea | Hotel element |
+|---|---|
+| AWS account | The hotel |
+| Account-wide limit or default | The hotel-wide limit |
+| Firewall rule (security group) | The rule on a door: who may knock |
+| Admin login port (SSH, RDP) | The staff door |
+| Other sensitive port | A service door |
+| Network route (reachable or not) | A path to the door |
+| Public IP address | A door onto the street |
+| Private network only | Reached only from the hotel's inside hallways |
+| Function URL with no login | A side door that skips the front desk |
+| Main API or app entrance | The front desk |
+| Website front (CloudFront) | The main entrance |
+| Web application firewall | A security check at the main entrance |
+| Traffic inspection | A guard checking carts moving through the hallways |
+| Storage bucket | A storeroom |
+| Bucket public-access blocks | The storeroom's second lock |
+| Bucket policy allowing anyone | A sign on the storeroom door saying anyone may come in |
+| Database | The guest register (records); the guest-records office (as a place) |
+| IAM role or identity | A staff member or contractor |
+| IAM policy | Their key card |
+| Wildcard / admin policy | A master key that opens every room |
+| Least privilege | A key card for only the rooms the job needs |
+| Role trust with no condition | An outside firm collecting key cards with no job reference or badge |
+| Compute role with a broad policy | The delivery driver's card opening every back-of-house door |
+| Permissions boundary | A separate rule that may still limit where they go |
+| Availability Zone | A building (or the lobby, for placement) |
+| Multi-AZ standby | A standby desk in a second building |
+| Several instances in one zone | Several clerks all in one lobby |
+| Backups / versions / point-in-time | Dated copies of the register or files |
+| Backup retention period | How many nights of copies are kept |
+| Deletion protection | A second sign-off before shredding the register |
+| Queue / dead-letter queue | The order book / the failed-orders tray |
+| Function concurrency | How many room-service orders the kitchen cooks at once |
+| API throttling | The pace the front desk serves requests |
+| CloudTrail | The long-term logbook of what staff did |
+| Log file validation | Logbook pages numbered and sealed |
+| Access logs | The sign-in log at the front desk; visitor log at the main entrance |
+| Encryption at rest | Files sealed; copies carried out can't be read, people at the desk still can |
+| Encryption in transit (TLS) | A sealed envelope instead of an open folder |
+| Old TLS versions | An old kind of seal known to be easy to open |
+| Notification topic | The message slots where notes wait for guests |
+
+Rules for writers:
+
+- Guests are the public. Staff are your own people and services. Outside
+  firms are third parties.
+- Keep "we haven't confirmed" in the comparison whenever the risk text has
+  it. The comparison must never be stronger than the evidence.
+- Never say anyone "got in" or "was robbed". The comparison describes a
+  setting, not an incident.
+- Avoid famous hotel incidents, brand names and anything about guests'
+  safety in their rooms.
+
 ## Open decisions
 
-- **Comparison world.** The first release ships with the live farm
-  catalog (ADR-0062). A five-person farm-vs-hotel reader test runs in
-  parallel. The hotel replaces the farm only if it wins clearly: higher
-  scores for at least 4 of 5 readers, at least 3 more points out of 30, and
-  no harmful misunderstanding. A picture-style map is a separate, optional
-  follow-up with its own accuracy check.
+- **Comparison world.** Closed 2026-12-11: hotel, without the reader test
+  (see "Amendment (2026-12-11)"). Originally: the first release shipped
+  with the live farm catalog (ADR-0062), and the hotel was to replace the
+  farm only if it won a five-person reader test clearly. A picture-style
+  map is still a separate, optional follow-up with its own accuracy check.
 - **Everyday comparisons for AI-written findings** (today they get none,
   under ADR-0062 decision 3).

@@ -3,6 +3,7 @@ import type { ChatCitation, ChatTurn, ReportFinding, ReviewReport } from "./cont
 import type { DemoEntry, ReviewerNote } from "./demos";
 import { evidenceLabel, notesForTurn, reportSnapshotLabel, reportSummary } from "./report-review";
 import {
+  COMPARISON_LABEL,
   EVIDENCE_STATE_LABELS,
   MONEY_NOTE,
   SAFETY_SENTENCE,
@@ -159,7 +160,7 @@ function briefHtml(finding: ReportFinding): string {
           : SOURCE_LABELS.technical;
   const analogy =
     card.kind === "curated" && card.entry.analogy
-      ? `<p><strong>In farm terms.</strong> ${escapeHtml(card.entry.analogy)}</p>`
+      ? `<p><strong>${COMPARISON_LABEL}.</strong> ${escapeHtml(card.entry.analogy)}</p>`
       : "";
   const biggerIf =
     card.kind === "curated" && card.entry.biggerIf
