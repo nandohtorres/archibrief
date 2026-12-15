@@ -49,6 +49,13 @@ locals {
       memory_size = 2048
     }
   }
+
+  # Keep policy ARNs known during code updates by using the same configured
+  # names as the Lambda resources and the active provider's account and region.
+  lambda_function_names       = { for step in keys(local.lambda_specs) : step => "${var.name_prefix}-${step}" }
+  review_worker_function_name = "${var.name_prefix}-review-worker"
+  lambda_function_arn_prefix  = "arn:${data.aws_partition.current.partition}:lambda:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:function:"
+  pipeline_function_arns      = [for name in values(local.lambda_function_names) : "${local.lambda_function_arn_prefix}${name}"]
 }
 
 data "aws_iam_policy_document" "lambda_trust" {
@@ -135,6 +142,8 @@ moved {
 # The worker screens text after deterministic scope/request admission.
 # Ingest has no Bedrock permissions and performs only safe static parsing.
 data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
+data "aws_region" "current" {}
 
 # Ingest downloads the client's uploaded archive from S3 (ADR-0045;
 # _resolve_archive_path in backend/lambdas/ingest/handler.py). Scoped to
@@ -253,7 +262,7 @@ resource "aws_lambda_layer_version" "trivy" {
 
 resource "aws_lambda_function" "this" {
   for_each         = local.lambda_specs
-  function_name    = "${var.name_prefix}-${each.key}"
+  function_name    = local.lambda_function_names[each.key]
   role             = aws_iam_role.lambda[each.key].arn
   handler          = each.value.handler
   runtime          = "python3.12"
@@ -306,7 +315,7 @@ data "aws_iam_policy_document" "state_machine_invoke" {
   statement {
     effect    = "Allow"
     actions   = ["lambda:InvokeFunction"]
-    resources = concat([for fn in aws_lambda_function.this : fn.arn], [aws_lambda_function.review_worker.arn])
+    resources = concat(local.pipeline_function_arns, ["${local.lambda_function_arn_prefix}${local.review_worker_function_name}"])
   }
 
   statement {

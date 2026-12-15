@@ -31,7 +31,7 @@ data "aws_iam_policy_document" "review_worker" {
   }
   statement {
     actions   = ["lambda:InvokeFunction"]
-    resources = [for fn in aws_lambda_function.this : fn.arn]
+    resources = local.pipeline_function_arns
   }
   statement {
     actions   = ["s3:GetObject", "s3:PutObject"]
@@ -65,7 +65,7 @@ resource "aws_iam_role_policy" "review_worker" {
 }
 
 resource "aws_lambda_function" "review_worker" {
-  function_name    = "${var.name_prefix}-review-worker"
+  function_name    = local.review_worker_function_name
   role             = aws_iam_role.review_worker.arn
   handler          = "backend.lambdas.review_worker.handler.handler"
   runtime          = "python3.12"
