@@ -14,6 +14,7 @@ from backend.lambdas.deeper_review import handler as api
 from backend.lambdas.deeper_review import worker
 from backend.lambdas.get_review.handler import handler as get_review
 from backend.shared.admission import request_digest, reserve_operation
+from backend.shared.clients import GuardrailVerdict
 from backend.shared.deeper_jobs import job_id_for, job_key
 from backend.shared.scope_admission import prepare_operation
 from tests.backend import visitor
@@ -181,7 +182,10 @@ def env(monkeypatch):
             worker,
             "screen_review",
             lambda payload: screen_review(
-                payload, SimpleNamespace(check=lambda *args, **kwargs: True)
+                payload,
+                SimpleNamespace(
+                    assess=lambda *args, **kwargs: GuardrailVerdict(blocked=False, filters=[])
+                ),
             ),
         )
         yield state
@@ -550,7 +554,7 @@ def test_worker_service_error_logs_its_code_without_content(env, capsys):
     failure = json.loads(
         next(line for line in out.splitlines() if "deeper_job_failed" in line)
     )
-    assert failure == {
+    assert {key: failure.get(key) for key in ("event", "kind", "code")} == {
         "event": "deeper_job_failed",
         "kind": "ClientError",
         "code": "RuntimeClientError",

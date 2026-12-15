@@ -1,0 +1,4 @@
+# Which steps fail, refuse, block or fall back, and why.
+filter schema = "archibrief.obs/v1" and event = "step.exit" and outcome in ["failed", "refused", "blocked", "fallback"]
+| stats count(*) as n by step, outcome, reason_code, error_type
+| sort n desc

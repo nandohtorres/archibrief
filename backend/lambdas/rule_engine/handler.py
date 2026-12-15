@@ -44,6 +44,7 @@ from backend.lambdas.rule_engine.resource_summary import (
     copies_of,
     summary_members,
 )
+from backend.shared import obs
 from backend.shared.clients import S3Client
 from backend.shared.models.finding import (
     ConfidenceInputs,
@@ -1797,10 +1798,21 @@ def safe_graph(parsed: dict) -> dict | None:
     try:
         return build_graph(parsed)
     except Exception as exc:  # noqa: BLE001 - any failure just drops the diagram
-        print(json.dumps({"event": "architecture_failed", "error": type(exc).__name__}))
+        obs.event("architecture_failed", kind=type(exc).__name__)
         return None
 
 
+def _exit_fields(result: object) -> dict:
+    if not isinstance(result, dict):
+        return {}
+    findings, unverified = result.get("findings"), result.get("unverified_findings")
+    return {
+        "findings_out": len(findings) if isinstance(findings, list) else None,
+        "unverified": len(unverified) if isinstance(unverified, list) else None,
+    }
+
+
+@obs.step("rule_engine", result_fields=_exit_fields)
 def handler(event, context):
     parsed = load_parsed(event)
     review_id = event["review_id"]

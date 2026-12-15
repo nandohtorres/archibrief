@@ -210,6 +210,24 @@ module "api_gateway" {
   tags = var.tags
 }
 
+# Saved Logs Insights queries and optional pipeline alarms over the
+# structured step logs (ADR-0068, docs/observability.md).
+module "observability" {
+  source      = "../../modules/observability"
+  name_prefix = "${var.name_prefix}-${var.environment}"
+  log_group_names = concat(
+    module.step_functions_lambda.log_group_names,
+    module.api_gateway.log_group_names,
+    [module.cost_controls.spend_stop_log_group_name],
+  )
+  review_worker_log_group_name      = module.step_functions_lambda.review_worker_log_group_name
+  mark_review_failed_log_group_name = module.step_functions_lambda.mark_review_failed_log_group_name
+  saved_queries_enabled             = var.saved_log_queries_enabled
+  pipeline_alarms_enabled           = var.pipeline_alarms_enabled
+  alarm_topic_arn                   = module.cost_controls.budget_alerts_topic_arn
+  tags                              = var.tags
+}
+
 module "cost_controls" {
   source                     = "../../modules/cost-controls"
   name_prefix                = "${var.name_prefix}-${var.environment}"

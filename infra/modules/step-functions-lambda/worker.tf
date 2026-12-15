@@ -31,7 +31,7 @@ data "aws_iam_policy_document" "review_worker" {
   }
   statement {
     actions   = ["lambda:InvokeFunction"]
-    resources = [for fn in aws_lambda_function.this : fn.arn]
+    resources = local.pipeline_function_arns
   }
   statement {
     actions   = ["s3:GetObject", "s3:PutObject"]
@@ -65,7 +65,7 @@ resource "aws_iam_role_policy" "review_worker" {
 }
 
 resource "aws_lambda_function" "review_worker" {
-  function_name    = "${var.name_prefix}-review-worker"
+  function_name    = local.review_worker_function_name
   role             = aws_iam_role.review_worker.arn
   handler          = "backend.lambdas.review_worker.handler.handler"
   runtime          = "python3.12"
@@ -89,8 +89,9 @@ resource "aws_lambda_function" "review_worker" {
   tags = var.tags
 }
 
+# The most important pipeline log group (ADR-0068): 30 days like the others.
 resource "aws_cloudwatch_log_group" "review_worker" {
   name              = "/aws/lambda/${aws_lambda_function.review_worker.function_name}"
-  retention_in_days = 7
+  retention_in_days = var.lambda_log_retention_days
   tags              = var.tags
 }

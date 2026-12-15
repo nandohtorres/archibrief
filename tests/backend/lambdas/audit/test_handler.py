@@ -1,5 +1,7 @@
 import pytest
 
+from backend.shared.obs import StepFailed
+
 import backend.lambdas.audit.handler as handler_module
 from backend.lambdas.audit.handler import (
     AuditTableNotConfigured,
@@ -42,7 +44,8 @@ def test_handler_writes_audit_row_to_configured_table(monkeypatch):
 def test_handler_fails_instead_of_claiming_success_without_a_table(monkeypatch):
     # Without a table it must fail, not return "recorded" and write nothing.
     monkeypatch.delenv("AUDIT_TABLE_NAME", raising=False)
-    with pytest.raises(AuditTableNotConfigured):
+    # obs.step re-raises it by class name only (ADR-0068).
+    with pytest.raises(StepFailed, match=AuditTableNotConfigured.__name__):
         handler({"review_id": "r-1"}, None)
     assert _FakeDynamoDBClient.PUT_ITEMS == []
 

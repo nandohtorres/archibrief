@@ -5,7 +5,7 @@ import pytest
 
 from backend.agent.request_budget import generation_request, prepare_envelope
 from backend.shared.admission import AdmissionDenied
-from backend.shared.clients import BedrockReasoningClient
+from backend.shared.clients import BedrockReasoningClient, GuardrailVerdict
 from backend.shared.model_request_budget import (
     COUNT_MODEL_ID,
     MAX_REQUEST_BYTES,
@@ -158,7 +158,7 @@ def test_replayed_screen_cannot_bill_again(operation):  # noqa: F811
     with pytest.raises(AdmissionDenied, match="already_attempted"):
         screen_review(
             operation.bound,
-            SimpleNamespace(check=lambda *args, **kwargs: calls.append(args)),
+            SimpleNamespace(assess=lambda *args, **kwargs: calls.append(args)),
         )
     assert calls == []
 
@@ -346,14 +346,18 @@ def test_review_screen_covers_late_terraform_text_and_stops_on_block(monkeypatch
     outcomes = []
     receipt = object()
 
-    def check(text, *, source):
-        assert source == "INPUT"
+    def assess(text, *, guard_content):
+        # Same qualifier the old check(source="INPUT") call sent.
+        assert guard_content is True
         chunks.append(text)
-        return "BLOCK_SENTINEL" not in text
+        blocked = "BLOCK_SENTINEL" in text
+        return GuardrailVerdict(blocked=blocked, filters=["PROMPT_ATTACK"] if blocked else [])
 
     monkeypatch.setattr(review_screen, "claim_input_screen", lambda _: receipt)
     monkeypatch.setattr(review_screen, "finish_input_screen", lambda r, allowed: outcomes.append((r, allowed)))
-    assert not screen_review(payload, SimpleNamespace(check=check))
+    verdict = screen_review(payload, SimpleNamespace(assess=assess))
+    assert not verdict
+    assert verdict.filters == ("PROMPT_ATTACK",)
     assert outcomes == [(receipt, False)]
     assert len(chunks) == 2
     assert len(chunks[0]) == SCREEN_CHARS

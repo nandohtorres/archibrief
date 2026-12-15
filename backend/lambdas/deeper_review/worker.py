@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError
 
 from backend.agent.request_budget import prepare_envelope
 from backend.lambdas.validate.handler import validate_findings
+from backend.shared import obs
 from backend.shared.admission import AdmissionDenied, release_operation
 from backend.shared.analysis_quality import build_analysis_quality, public_analysis_quality
 from backend.shared.clients import (
@@ -116,9 +117,18 @@ def _fail(table: DynamoDBClient, review_id: str, finding_id: str, job_id: str, c
     except ClientError as exc:
         if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
             raise
+    obs.note(reason_code=code)
     return {"status": "failed"}
 
 
+def _exit_fields(result: object) -> dict:
+    status = result.get("status") if isinstance(result, dict) else None
+    return {"outcome": "failed" if status == "failed" else "ok", "status": status}
+
+
+# Its own exceptions are fixed-message envelope checks (the catch-all below
+# handles the rest), so no redaction is needed.
+@obs.step("deeper_worker", result_fields=_exit_fields, redact_errors=False)
 def run_job(event: dict, context: object) -> dict:
     if set(event) != {"review_id", "finding_id", "job_id", "phase"} or event["phase"] not in {
         "run",
@@ -204,18 +214,33 @@ def run_job(event: dict, context: object) -> dict:
         envelope = _request_envelope(payload, operation_reservation(payload))
         record_request_envelope(payload, envelope)
         paid_started = True
-        if not screen_review(payload):
+        with obs.substep("input_screen") as span:
+            verdict = screen_review(payload)
+            if not verdict:
+                span.outcome(
+                    "blocked",
+                    reason_code="input_screen_blocked",
+                    guardrail_filters=list(getattr(verdict, "filters", ()) or ()),
+                )
+        if not verdict:
             return _fail(table, rid, fid, jid, "input_blocked")
         agent_wait = agent_read_timeout(context)
         if agent_wait is None:
             return _fail(table, rid, fid, jid, "timed_out")
-        result = AgentCoreRuntimeClient(
-            agent_runtime_arn=os.environ["AGENTCORE_RUNTIME_ARN"],
-            read_timeout_seconds=agent_wait,
-        ).invoke(
-            payload=payload,
-            runtime_session_id=f"archibrief-deeper-review-session-{jid}",
-        )
+        with obs.substep("reasoning") as span:
+            result = AgentCoreRuntimeClient(
+                agent_runtime_arn=os.environ["AGENTCORE_RUNTIME_ARN"],
+                read_timeout_seconds=agent_wait,
+            ).invoke(
+                payload=payload,
+                runtime_session_id=f"archibrief-deeper-review-session-{jid}",
+            )
+            findings = result.get("findings") if isinstance(result, dict) else None
+            span.outcome(
+                "ok",
+                model_outcome=result.get("model_outcome") if isinstance(result, dict) else None,
+                findings_out=len(findings) if isinstance(findings, list) else None,
+            )
         if result.get("status") == "admission_denied":
             return _fail(table, rid, fid, jid, "scope_manifest_required")
         if result.get("budget_reason"):
@@ -320,11 +345,12 @@ def run_job(event: dict, context: object) -> dict:
     except RequestBudgetExceeded as exc:
         return _fail(table, rid, fid, jid, exc.code)
     except Exception as exc:  # noqa: BLE001 - no payloads/errors in durable history
-        failure = {"event": "deeper_job_failed", "kind": type(exc).__name__}
+        failure = {"kind": type(exc).__name__}
         if isinstance(exc, ClientError):
             # The AWS error code only: a message can echo request content.
             failure["code"] = exc.response["Error"]["Code"]
-        print(json.dumps(failure))
+        obs.event("deeper_job_failed", **failure)
+        obs.note(**obs.error_fields(exc))
         return _fail(table, rid, fid, jid, "analysis_failed")
 
     finally:
@@ -332,6 +358,4 @@ def run_job(event: dict, context: object) -> dict:
             try:
                 release_operation(rid, f"deeper:{fid}")
             except Exception as exc:  # noqa: BLE001 - preserve the original job result.
-                print(
-                    json.dumps({"event": "reservation_release_failed", "kind": type(exc).__name__})
-                )
+                obs.event("reservation_release_failed", kind=type(exc).__name__)
