@@ -88,7 +88,7 @@ merged PR. Paths are on `master`.
 | Accessibility, phone and dark theme | live #1 | `frontend/app/globals.css`, `frontend/lighthouserc.json` | `frontend/e2e/launch-accessibility.spec.ts`, `frontend/e2e/mobile-and-contrast.spec.ts` | Works on phones, with keyboard navigation and a dark theme. | |
 | Report copy and reading order | building | none | none | don't claim | Local branch ux-copy-preview, 2 commits, unmerged, untouched since 2026-11-22. It predates #88, which already opens the priority finding first; likely superseded. |
 | Real progress checklist | building | none | none | don't claim | Uncommitted edits in worktree on feat/real-progress-checklist, based on 2e2379d. #88 shipped "Step N of 7" progress; likely superseded. |
-| v17 site design | planned | none | none | don't claim | ADR-0069 draft (2026-12-15), not yet in the repo: one nav bar and footer everywhere, compact verdict, Share, one Download menu again, no clipping from 320 to 1440px. This map is its keep-list. |
+| v17 site design | planned | none | none | don't claim | ADR-0069 accepted (2026-12-15), lands in the repo with v17 PR A: one nav bar and footer everywhere, compact verdict, Share, one Download menu again, no clipping from 320 to 1440px. This map is its keep-list. |
 
 ## Infra and delivery
 
