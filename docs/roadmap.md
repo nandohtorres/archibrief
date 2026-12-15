@@ -13,8 +13,7 @@ How things get decided: each change gets an [architecture decision record](adr/)
 | Item | Why | Status | Record |
 | --- | --- | --- | --- |
 | **Site redesign v17** | One nav bar and footer on every page; a compact verdict; a findings workspace that works the same on phone and desktop; nothing clipped from 320px to 1440px wide. | Design approved; building in six small releases | ADR-0069 |
-| **Structured pipeline logging** | Every pipeline step logs its start and end with the review ID, so a stalled or failed review can be traced quickly. | Built (PR #112); in review | [ADR-0068](adr/) |
-| **Feature map** | One list of every live, switched-off, in-progress and dropped feature, checked in CI, so a redesign can't silently drop one. | Being updated to the current release (PR #84) | [feature map](feature-map.md) |
+| **Structured pipeline logging** | Every pipeline step logs its start and end with the review ID, so a stalled or failed review can be traced quickly. | Reviewed (PR #112); releasing next | [ADR-0068](adr/) |
 | **Show the AWS guidance used** | The site states which AWS documents the reviews cite and when they were retrieved. | Planned for the footer and a Sources page | — |
 
 ## Next: accuracy
@@ -46,6 +45,7 @@ Each step below is first tested for free by replaying saved review results. Paid
 
 ## Recently shipped
 
+- **2026-12-15:** A public [feature map](feature-map.md) of every live, switched-off, in-progress and dropped feature, checked in CI (#84).
 - **2026-12-11:** Stakeholder comparisons use one everyday world (a hotel) throughout (#111).
 - **2026-12-10:**
   - Results first on the review page, with a verdict box (#109).
