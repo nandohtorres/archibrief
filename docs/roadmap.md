@@ -38,7 +38,7 @@ Each step below is first tested for free by replaying saved review results. Paid
 
 ## Later
 
-- **Record each AWS document's publication edition**, not just the retrieval date, and refresh the guidance corpus on a set schedule, announcing each refresh.
+- **Refresh the AWS guidance corpus on a set schedule.** The six Well-Architected pillars in corpus v3 are the June and November 2024 editions, retrieved Sep 15, 2026; each refresh re-ingests, bumps the corpus version and is announced on the Sources page.
 - **Broader Terraform coverage.** About 30 resource types currently reach the model without their settings ([Terraform coverage](terraform-coverage.md)).
 - **Review straight from a GitHub repository**, as well as uploads (deferred in [ADR-0045](adr/0045-archive-path-direct-upload.md)).
 - **More saved demo reviews** of real public infrastructure.
