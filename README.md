@@ -27,6 +27,8 @@ ArchiBrief combines static Terraform checks with a workload brief and retrieved 
 
 **Every checked claim stays visible.** Server-side checks sort the model's claims into three groups: the main findings, **Disproved** (with the fact or passage that contradicts it) and **Unable to verify** (with the reason). Nothing is deleted, and a fix that fails a safety check is withheld. Before any paid step, the review's size and estimated cost are checked: a submission with more than 50 resource declarations is refused before any model call, and if token counting is unavailable the review falls back to a labeled rules-only report. A second model pass that checks each finding on its own (the verifier) is built but switched off. In its live trials on 2026-11-16 it first did not run at all (a schema error), then, after a fix, 3 of 4 verdicts failed validation, so it stays off until that is fixed ([current status](docs/current-status.md)). How the project got here: [project history](docs/project-history.md).
 
+**What's next.** Work in progress, the accuracy plan and ideas for later are in the [roadmap](docs/roadmap.md), updated with every release.
+
 ## Who built it
 
 Designed and built by Fernando Torres. I defined the architecture, threat model, spend controls and the adversarial test plan (including the planted-issue hard tests), and directed and reviewed the implementation, using AI coding assistants (Claude Code, Codex) to write and review much of the code. I review and apply backend infrastructure plans myself; frontend releases deploy automatically after green CI through a scoped OIDC role.
