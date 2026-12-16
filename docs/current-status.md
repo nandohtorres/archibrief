@@ -1,9 +1,11 @@
 # ArchiBrief: current status
 
-Updated 2026-12-11 (pipeline logging built, not applied). The live frontend is 7ea789e (PR #109), deployed by CD after
-green CI. The live backend was applied from eee7d97 (PR #99, with #100's
-submission retries) on 2026-12-10, and a fresh plan afterwards showed no
-changes. The public build stamp is
+Updated 2026-12-15 (resting state). The live frontend is 0614730 (PR #115),
+deployed by CD after green CI. The live backend was applied from 2e9964f
+(PR #112, structured step logging) on 2026-12-15: 17 Lambdas updated and four
+log groups raised from 7 to 30 days' retention. The AgentCore runtime and the
+Trivy layer were not rebuilt; the runtime still runs the build applied on
+2026-12-10 from eee7d97 (PR #99). The public build stamp is
 [archibrief.dev/build-info.json](https://archibrief.dev/build-info.json).
 
 ## What is live
@@ -25,7 +27,10 @@ changes. The public build stamp is
 | One findings layout for both readers         | PR #101 (e32ddfa), PR #102 (4d67d1e)        | On wide screens both readers show a fixed-height card: a scrolling list on the left and the open finding on the right, with a capped location map that links to the full architecture map. Engineer filters are one row of counted pills. On phones both readers show one finding at a time with a way back to the list ([ADR-0065](adr/0065-one-findings-layout-for-both-readers.md)).                                                                                                       |
 | Header and New review button                 | PR #104 (16c5245) to PR #107 (ff3f7dd)      | The top bar keeps only New review, the theme toggle and Back to top. New review is a tonal button (accent tint, accent text, 8px corners, plus icon and label); on phone review pages a 44px plus-only square. Homepage hero moved up 16px onto the grid ([ADR-0066](adr/0066-uncluttered-header-and-tonal-new-review-button.md)).                                                                                                                                                            |
 | Results-first review page                    | PR #108 (e3e6d06), PR #109 (7ea789e)        | "Read this review as" switch on its own above the Findings card. A verdict box with counts and a severity bar comes first: red outline when critical or high findings exist, otherwise "Nothing serious found" (never "safe"). Compact title card with the disclaimer under "About this demo". Separate HTML report, PDF (print) and JSON buttons replace the Download menu. Phones open on the findings list ([ADR-0067](adr/0067-results-first-review-page.md)).                            |
-| Frontend dependency update                   | PR #86 (548f837)                            | Minor and patch npm updates (Next.js 15.5.29, Playwright, Vitest and others). Frontend only; merged and deployed 2026-12-09 after green CI. Dependency updates #85 (GitHub Actions), #64 (soupsieve, dev only) and #59 (Terraform AWS provider) merged the same day; none changes runtime behaviour.                                                                                                                                                                                          |
+| Hotel comparisons                            | PR #111 (2ccdd11)                           | The Stakeholder Brief's comparisons use one everyday world (a hotel) throughout. |
+| Feature map and roadmap                      | PR #84 (d628048), PR #116 (bf7d7a0)         | [Feature map](feature-map.md): every live, switched-off, building and dropped feature with its code and proof paths, checked in CI so a change can't silently lose one. [Roadmap](roadmap.md): now, next and later. |
+| Structured step logging                      | PR #112 (2e9964f), PR #118 (213ff91)        | Every Lambda and review-worker stage writes one entry and one exit line with the review ID, outcome, reason code and duration, never customer content, kept 30 days. #118 fixed the saved "started, never finished" query, which had flagged four completed steps. Saved queries and pipeline alarms are off by default ([ADR-0068](adr/0068-structured-step-logging.md), [observability](observability.md)). |
+| Frontend dependency update                   | PR #86 (548f837)                            | Minor and patch npm updates (Next.js 15.5.29, Playwright, Vitest and others). Frontend only; merged and deployed 2026-12-09 after green CI. Dependency updates #85 (GitHub Actions), #64 (soupsieve, dev only) and #59 (Terraform AWS provider) merged the same day; none changes runtime behavior. On 2026-12-15 #113 (npm: Turnstile widget 1.7.0, Playwright, Vite) and #115 (Python: boto3, langgraph 1.3, test tools) merged after green CI; #115's AgentCore runtime libraries take effect at the next runtime rebuild. #114 (Terraform AWS provider 6.75) stays open until the next plan.                                                                                                                                                                                          |
 
 ## Measured accuracy
 
@@ -96,7 +101,7 @@ unsafe fixes kept and cost within the per-review budget.
 
 ## Known open issues
 
-As of 2026-12-10 on `master`. The retry, stated-limit and scanner-cap issues
+As of 2026-12-15 on `master`. The retry, stated-limit and scanner-cap issues
 listed on 2026-12-09 were fixed by PR #94 and PR #100.
 
 - **Correct model findings can land in Unable to verify.** The most common
@@ -116,13 +121,13 @@ listed on 2026-12-09 were fixed by PR #94 and PR #100.
 - **Verifier shelved.** See above. With it on, a failed or missing verifier
   call moves findings to Unable to verify instead of keeping them in the main
   list ([unverified findings](unverified-findings.md#additional-verification)).
-- **Pipeline logging is built but not applied yet.** Until the owner rebuilds
-  the zips and applies, pipeline steps don't all log the review ID and Logs
-  Insights needs the deploy role. The fix: entry and exit lines at every step,
-  one `review.finished` per review, saved queries and a read-only log reader
-  role ([ADR-0068](adr/0068-structured-step-logging.md),
-  [observability](observability.md)). The AgentCore runtime's own events get
-  the review ID in phase 2.
+- **Logging phase 2 is not done.** The AgentCore runtime's own log lines are
+  not yet cleaned to the same rules or tagged with the review ID; that needs a
+  runtime rebuild. The read-only log reader role isn't created yet, so Logs
+  Insights needs the deploy role ([observability](observability.md)).
+- **Review title card at tablet widths.** At about 850px wide the review's
+  title card leaves an empty column on the left. It lays out correctly at
+  1440px. The v17 redesign ([roadmap](roadmap.md)) replaces this card.
 
 ## Further reading
 

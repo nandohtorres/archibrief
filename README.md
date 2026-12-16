@@ -15,6 +15,8 @@ ArchiBrief combines static Terraform checks with a workload brief and retrieved 
 
 **Redesigned (2026-12-09):** the site and the review page now lead with the findings (PRs #88 and #89, [ADR-0064](docs/adr/0064-review-page-and-site-redesign.md)). Each finding's card shows where it sits on the architecture map, and a "Read as" switch changes between the Engineer and Stakeholder views. Frontend only; the review engine is unchanged.
 
+**Traceable (2026-12-15):** every pipeline step writes a structured start and finish log line with the review ID, outcome and duration, and never any customer content, kept for 30 days. One saved query traces a review end to end; another finds a step that started and never finished ([ADR-0068](docs/adr/0068-structured-step-logging.md), [observability](docs/observability.md)).
+
 **Live and open to the public.** Anyone can submit Terraform for a review, within a few free reviews a day (each one calls a paid model), and there are three finished demo reviews to open first. The demos cover real public Terraform: a security firm's breach lab, a Medicare data platform, and FEC databases. They load from saved files, so opening one starts no model run. Each finding was checked by hand against the code, and the ones the model got wrong carry a visible reviewer note ([docs/demos.md](docs/demos.md)).
 
 **Reviews are shareable.** Each review has its own URL. The last five reviews from a browser are listed under "Previous Reviews" until they expire after seven days, and "Share link" makes a read-only link whose key stays in the URL fragment, so it never reaches the server logs. While a review runs, the progress screen shows the architecture diagram as soon as the rules have mapped it, before the model finishes.
