@@ -1,5 +1,7 @@
 # Release status
 
+> **2026-12-15 checkpoint:** Structured step logging (#112, #118) is live on the backend and the frontend; the feature map (#84) and roadmap (#116) are published; dependency updates #113 and #115 are merged. The AgentCore runtime was not rebuilt. See [current status](current-status.md) for the full live table.
+
 > **2026-12-09 checkpoint:** The Stakeholder Brief (#67), first accuracy repairs (#68) and five deterministic rules (#69) are live. Later on 2026-11-16, review-size and cost checks before paid steps, the Disproved and Unable to verify sections (#71, #72) and a report Download menu went live. The independent verifier is built but switched off after two failed live trials (#73, #74). On 2026-12-09 the findings-first redesign (#88, #89) and a frontend dependency update (#86) were merged; the backend is unchanged. See [current status](current-status.md).
 
 What is live, how a release ships, and what is still open. Live table updated
