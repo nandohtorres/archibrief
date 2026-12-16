@@ -1,6 +1,7 @@
 # Steps with more entry lines than exit lines: killed, timed out or crashed
 # mid-step. An empty result is the healthy answer.
+# A handler can bind the review ID after logging its entry.
 filter schema = "archibrief.obs/v1" and event in ["step.entry", "step.exit"]
 | fields strcontains(event, "entry") as entered, strcontains(event, "exit") as exited
-| stats sum(entered) as entries, sum(exited) as exits by review_id, step, function_request_id
+| stats sum(entered) as entries, sum(exited) as exits by step, function_request_id
 | filter entries > exits
