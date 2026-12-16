@@ -99,7 +99,7 @@ merged PR. Paths are on `master`.
 | Frontend continuous deployment | live #45 | `.github/workflows/deploy-frontend.yml`, `scripts/deploy_frontend.sh` | `docs/adr/0055-frontend-continuous-deployment-with-scoped-oidc.md`, `docs/frontend-cd-verification.md` | The frontend deploys itself after green CI through a narrowly scoped role. | Backend is never deployed by CI. |
 | Daily live smoke | live #45 | `.github/workflows/smoke.yml`, `scripts/smoke_live.mjs` | `tests/tooling/smoke-live.test.mjs` | A daily read-only check watches the live site. | No paid calls. |
 | Public build stamp | live #29 | `scripts/write_frontend_build_info.mjs` | `docs/frontend-deployment.md` | The site publishes which commit it runs at /build-info.json. | `backend_revision_verified: false`. |
-| Structured step logging | building | none | none | don't claim | PR #112, branch feat/pipeline-logging (ADR-0068): entry and exit lines with the review ID at every step, no customer content, 30-day retention. Infra not applied. |
+| Structured step logging | live #112 | `backend/shared/obs.py`, `backend/shared/http.py`, `infra/modules/observability/main.tf` | `tests/backend/shared/test_obs.py`, `tests/backend/lambdas/review_worker/test_step_logging.py`, `tests/backend/test_log_retention.py`, `docs/adr/0068-structured-step-logging.md`, `docs/observability.md` | Every pipeline step logs its start and end with the review ID and no customer content, kept for 30 days. | Applied 2026-12-15: 17 Lambdas updated, 4 log groups raised from 7 to 30 days. The AgentCore runtime's own logs are not yet covered (its cleanup needs a runtime rebuild). Saved queries and pipeline alarms are off by default; the read-only log reader role isn't created yet. |
 | Local pre-commit hook | live #1 | `.githooks/pre-commit` | `.gitleaks.toml`, `.trivyignore` | don't claim | Opt-in per clone; gitleaks, Trivy for infra/, ruff for staged Python. |
 
 ## Evaluation
@@ -120,7 +120,6 @@ merged PR. Paths are on `master`.
 - Correct model findings can land in Unable to verify, mostly because the quote doesn't match the retrieved passage; 16 across the 8 R2 reviews. Not fixed.
 - Chat is only partly measured (see Paid chat evaluation); chat alarms are off by default.
 - Prompt-attack screening (#95) now sees resource JSON; its false-positive rate on real Terraform isn't measured.
-- Pipeline steps don't all log the review ID until PR #112 merges and is applied.
 - About 30 resource types reach the model with no settings; module inputs from other resources are unknown (`docs/terraform-coverage.md`).
 - No GitHub-URL fetch (deferred, ADR-0045). No user accounts: Cognito sign-in (ADR-0010/0018/0043) and the admin key (ADR-0044) were dropped.
 - The review-pause clarify step was dropped (#48/#49, ADR-0054). Streamed reasoning was dropped (ADR-0059).
