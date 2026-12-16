@@ -1,0 +1,4 @@
+# p50 / p95 / worst duration of every step.
+filter schema = "archibrief.obs/v1" and event = "step.exit"
+| stats count(*) as n, pct(duration_ms, 50) as p50, pct(duration_ms, 95) as p95, max(duration_ms) as worst by step
+| sort p95 desc

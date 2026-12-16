@@ -14,7 +14,12 @@
 #
 # boto3 and its dependencies: bundled into ask_question only, at the same
 # versions as backend/agent/runtime_requirements.lock.txt.
+#
+# aws-lambda-powertools: bundled into every Lambda for structured step
+# logging (backend/shared/obs.py, ADR-0068). Pure Python; needs only
+# jmespath and typing-extensions, both pinned below. Added 2026-12-11.
 annotated-types==0.8.0
+aws-lambda-powertools==3.41.0
 boto3==1.43.96
 botocore==1.43.96
 jmespath==1.1.0

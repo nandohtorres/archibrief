@@ -326,3 +326,23 @@ def test_verifier_size_matches_the_product_complete_request_measurement():
         body["input_schema"],
     )
     assert request_utf8_bytes(product) == verification_request_bytes(supplied)
+
+
+def test_invalid_verdict_and_error_logs_carry_class_names_only(capsys):
+    # ADR-0068: an exception message or a free-text verdict can quote model
+    # output, so the logs keep the class name and known verdicts only.
+    from backend.shared import finding_verification as fv
+
+    canary = "MODEL-TEXT-CANARY-4471"
+    value = state({"verdicts": [verdict(verdict=canary)]})
+    verify_findings_node(value)
+    logs = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    (invalid,) = [r for r in logs if r.get("event") == "finding_verification_invalid_verdict"]
+    assert invalid["error_type"] == "ValueError"
+    assert invalid["verdict"] is None
+    assert "check" not in invalid
+
+    error = fv._log_error("dispatch", ValueError(canary), {}, {})
+    out = capsys.readouterr().out
+    assert canary not in out and canary not in json.dumps(error)
+    assert error["type"] == "ValueError" and "message" not in error

@@ -1,0 +1,5 @@
+# Lambda platform crashes and timeouts in any ArchiBrief function.
+filter @message like /Task timed out|Runtime.ExitError|Status: timeout/
+| fields @timestamp, @log, @requestId
+| sort @timestamp desc
+| limit 200

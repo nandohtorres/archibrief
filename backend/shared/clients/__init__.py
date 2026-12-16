@@ -595,14 +595,19 @@ class GuardrailsClient:
         )
         return response["action"] == "NONE"
 
-    def assess(self, text: str) -> GuardrailVerdict:
+    def assess(self, text: str, *, guard_content: bool = False) -> GuardrailVerdict:
         """check(), plus which filters fired, for the chat's stage-7 log
-        (ADR-0050). Fails closed: any action other than NONE is a block."""
+        (ADR-0050) and the review input screen's log (ADR-0068). Fails
+        closed: any action other than NONE is a block. ``guard_content``
+        sends the same qualifier check() does for INPUT."""
+        block: dict[str, Any] = {"text": text}
+        if guard_content:
+            block["qualifiers"] = ["guard_content"]
         response = self._client.apply_guardrail(
             guardrailIdentifier=self.guardrail_id,
             guardrailVersion=self.guardrail_version,
             source="INPUT",
-            content=[{"text": {"text": text}}],
+            content=[{"text": block}],
         )
         filters: list[str] = []
         for assessment in response.get("assessments") or []:
@@ -612,6 +617,20 @@ class GuardrailsClient:
             for item in (assessment.get("topicPolicy") or {}).get("topics") or []:
                 if item.get("action") == "BLOCKED":
                     filters.append(f"topic:{item.get('name', 'unknown')}")
+            # Type names only: the matched word or PII value is never kept.
+            words = assessment.get("wordPolicy") or {}
+            if any(i.get("action") == "BLOCKED" for i in words.get("customWords") or []):
+                filters.append("word:custom")
+            for item in words.get("managedWordLists") or []:
+                if item.get("action") == "BLOCKED":
+                    filters.append(f"word:{item.get('type', 'managed')}")
+            pii = assessment.get("sensitiveInformationPolicy") or {}
+            for item in pii.get("piiEntities") or []:
+                if item.get("action") == "BLOCKED":
+                    filters.append(f"pii:{item.get('type', 'unknown')}")
+            for item in pii.get("regexes") or []:
+                if item.get("action") == "BLOCKED":
+                    filters.append(f"regex:{item.get('name', 'unknown')}")
         return GuardrailVerdict(blocked=response.get("action") != "NONE", filters=filters)
 
     def grounding_scores(self, source: str, query: str, answer: str) -> dict[str, float]:

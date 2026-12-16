@@ -1,0 +1,3 @@
+# How reviews ended, per day: published, rules_only, failed, skipped.
+filter schema = "archibrief.obs/v1" and event = "review.finished"
+| stats count(*) as n by outcome, quality_outcome, reason_code, bin(1d)

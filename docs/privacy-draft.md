@@ -11,7 +11,7 @@ the keyed network hash, how review keys are kept in the browser and shared
 (ADR-0053), and retention by store. Retention is asynchronous: archives,
 parsed input and reports are scheduled for deletion after seven days, review
 records expire after seven days, DynamoDB recovery backups keep a copy for up
-to 35 days, and logs and workflow history are kept 7 to 90 days depending on
+to 35 days, and logs and workflow history are kept 30 to 90 days depending on
 the service. There is no seven-day physical-deletion guarantee.
 
 When the system changes what it collects or keeps, update the published page
