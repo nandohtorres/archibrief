@@ -150,7 +150,7 @@ pydantic-core==2.50.5
     #   pydantic
 pygments==2.21.0
     # via pytest
-pypdf==6.21.4
+pypdf==7.2.0
     # via -r backend/dev-requirements.in
 pytest==9.2.0
     # via
